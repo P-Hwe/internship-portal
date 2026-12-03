@@ -1,5 +1,6 @@
 # Imagem só para rodar a suíte de testes (não vai para produção).
-FROM php:8.4-cli
+# Mesma versão do PHP da produção (cPanel: PHP 8.3).
+FROM php:8.3-cli
 RUN apt-get update \
     && apt-get install -y --no-install-recommends unzip git libzip-dev \
     && docker-php-ext-install pdo_mysql zip \

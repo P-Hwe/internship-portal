@@ -40,12 +40,12 @@ O sistema lê a configuração do arquivo `.env` na raiz (nunca vai para o Git).
 
 ## Publicar em produção (cPanel)
 
-O cPanel tem o repositório clonado em **Git™ Version Control** apontando para `main`.
+O cPanel tem o repositório `internship-portal` clonado em **Git™ Version Control**, na pasta `public_html/vagas`, branch `main`. Essa pasta é a raiz do domínio `vagas.extensaoifsp.gru.br`, então o pull já publica (não há `.cpanel.yml`; o aviso "The system cannot deploy" do cPanel é esperado e pode ser ignorado).
 
 1. Garanta que o CI está verde em `main` (aba *Actions* do GitHub).
 2. No cPanel: **Git™ Version Control → Manage** no repositório → aba **Pull or Deploy** →
    **Update from Remote**.
-3. Abra o site. No primeiro acesso depois do pull, o `Bootstrap` aplica sozinho as migrations novas.
+3. Abra <https://vagas.extensaoifsp.gru.br/>. No primeiro acesso depois do pull, o `Bootstrap` aplica sozinho as migrations novas.
 4. Confira: página inicial, login da empresa, login da Coordenação, e `storage/erro.log` (pelo
    Gerenciador de Arquivos) sem erros novos.
 
@@ -55,7 +55,7 @@ PHPStan usam).
 ### Primeira instalação num servidor novo
 
 1. cPanel → **MySQL® Databases**: crie banco e usuário, dê todas as permissões.
-2. cPanel → **Select PHP Version**: PHP 8.4 com `pdo_mysql`, `mbstring`, `fileinfo`, `openssl`.
+2. cPanel → **Select PHP Version**: PHP 8.3 ou mais novo (produção hoje: 8.3, herdado do servidor) com `pdo_mysql`, `mbstring`, `fileinfo`, `openssl`.
 3. **Git™ Version Control → Create**: clone `https://github.com/P-Hwe/internship-portal.git`, branch `main`,
    na pasta do domínio.
 4. Crie o `.env` a partir de `env/prod.env.example` (Gerenciador de Arquivos).
@@ -71,10 +71,10 @@ já aplicadas **não** são desfeitas sozinhas; se for preciso, rode no Terminal
 
 ## Cron (tarefa diária)
 
-cPanel → **Cron Jobs**, uma vez por dia (ex.: 07:00):
+cPanel → **Trabalhos Cron**, uma vez por dia. Em produção já existe (07:00):
 
 ```
-php /home/<usuario-cpanel>/<pasta-do-site>/cron/rotina.php >> /home/<usuario-cpanel>/<pasta-do-site>/storage/cron.log 2>&1
+/usr/local/bin/ea-php83 /home3/extensaoifspgru/public_html/vagas/cron/rotina.php >/dev/null 2>&1
 ```
 
 Ela avisa as empresas sobre vagas perto do prazo e expiradas, e apaga tentativas de login com mais de 1 dia.

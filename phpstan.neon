@@ -3,6 +3,7 @@
 # sem exigir anotações de array em todo o código. Suba o nível aos poucos.
 parameters:
     level: 5
+    phpVersion: 80300   # produção roda PHP 8.3
     paths:
         - app
         - Models
