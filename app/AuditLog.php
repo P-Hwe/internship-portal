@@ -120,21 +120,4 @@ class AuditLog
     ];
 
     public static function label(array $entry): string { return self::ACTION_LABELS[$entry['acao']] ?? $entry['acao']; }
-
-    /** @deprecated Use record() */
-    public static function registrar(string $entity, int $id, string $action, ?string $from, ?string $to, string $actorType, ?int $actorId, ?string $detail = null): void { self::record($entity, $id, $action, $from, $to, $actorType, $actorId, $detail); }
-    /** @deprecated Use forEntity() */
-    public static function da(string $entity, int $id, int $limit = 30): array { return self::forEntity($entity, $id, $limit); }
-    /** @deprecated Use recent() */
-    public static function recentes(int $limit = 10): array { return self::recent($limit); }
-    /** @deprecated Use list() */
-    public static function listar(?string $since, int $limit, int $offset): array { return self::list($since, $limit, $offset); }
-    /** @deprecated Use count() */
-    public static function contar(?string $since): int { return self::count($since); }
-    /** @deprecated Use actorName() */
-    public static function quem(array $entry): string { return self::actorName($entry); }
-    /** @deprecated Use phrase() */
-    public static function frase(array $entry): array { return self::phrase($entry); }
-    /** @deprecated Use label() */
-    public static function rotulo(array $entry): string { return self::label($entry); }
 }

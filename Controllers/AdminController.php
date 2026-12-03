@@ -17,7 +17,7 @@ class AdminController
         $lead = $pend ? 'Tem ' . (int) ($emp['pendente'] ?? 0) . ' empresa(s) e ' . (int) ($vag['aguardando'] ?? 0) . ' vaga(s) esperando a sua análise.' : 'Nada esperando análise por enquanto.';
         $this->renderPage('admin/dashboard', [
             'emp' => $emp, 'vag' => $vag, 'periodo' => $this->periodo(), 'resumo' => Visits::summary($this->periodo()), 'lead' => $lead, 'pend' => $pend,
-            'atividade' => AuditLog::recentes(10), 'empresasRecentes' => Stats::empresasRecentes(5),
+            'atividade' => AuditLog::recent(10), 'empresasRecentes' => Stats::empresasRecentes(5),
             'naoLidas' => Notification::naoLidas(), 'notifs' => Notification::recentes(8),
         ], 'dashboard', saudacao() . ', ' . primeiro_nome($admin['nome']));
     }
@@ -47,7 +47,7 @@ class AdminController
         Auth::requireAdmin();
         $job = Vaga::porId((int) ($_GET['id'] ?? 0));
         if (!$job) { http_response_code(404); render('shared/error', ['titulo' => 'Não encontrada', 'msg' => 'Vaga não encontrada.', 'area' => 'admin', 'secao' => 'vagas'], 'app'); return; }
-        $this->renderPage('admin/job-detail', ['v' => $job, 'hist' => AuditLog::da('vaga', (int) $job['id']), 'desemp' => Visits::detail('vaga', (int) $job['id'])], 'vagas', $job['titulo']);
+        $this->renderPage('admin/job-detail', ['v' => $job, 'hist' => AuditLog::forEntity('vaga', (int) $job['id']), 'desemp' => Visits::detail('vaga', (int) $job['id'])], 'vagas', $job['titulo']);
     }
 
     public function empresas(): void
@@ -66,7 +66,7 @@ class AdminController
         Auth::requireAdmin();
         $company = Company::comContagem((int) ($_GET['id'] ?? 0));
         if (!$company) { http_response_code(404); render('shared/error', ['titulo' => 'Não encontrada', 'msg' => 'Empresa não encontrada.', 'area' => 'admin', 'secao' => 'empresas'], 'app'); return; }
-        $this->renderPage('admin/company-detail', ['e' => $company, 'vagas' => Vaga::todasDaEmpresa((int) $company['id']), 'hist' => AuditLog::da('empresa', (int) $company['id']), 'desemp' => Visits::detail('empresa', (int) $company['id']), 'membros' => CompanyMember::ofCompany((int) $company['id'], 1, 200)[0]], 'empresas', $company['nome']);
+        $this->renderPage('admin/company-detail', ['e' => $company, 'vagas' => Vaga::todasDaEmpresa((int) $company['id']), 'hist' => AuditLog::forEntity('empresa', (int) $company['id']), 'desemp' => Visits::detail('empresa', (int) $company['id']), 'membros' => CompanyMember::ofCompany((int) $company['id'], 1, 200)[0]], 'empresas', $company['nome']);
     }
 
     public function aprovacoes(): void
@@ -93,7 +93,7 @@ class AdminController
         $admin = Auth::requireAdmin(true);
         $error = null;
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            Csrf::exigir();
+            Csrf::verify();
             $atual = (string) ($_POST['atual'] ?? ''); $nova = (string) ($_POST['nova'] ?? ''); $conf = (string) ($_POST['confirma'] ?? '');
             if (!password_verify($atual, $admin['senha_hash'])) $error = 'A senha atual (inicial) não confere.';
             elseif (!CompanyForm::passwordStrong($nova)) $error = 'A nova senha precisa ter 8 ou mais caracteres, com letras e números.';
@@ -116,9 +116,9 @@ class AdminController
             else { $f = 'tudo'; $day = ''; flash('erro', 'Escolha uma data válida (até hoje).'); }
         } elseif (!in_array($f, ['tudo', 'semana', 'mes', 'ano'], true)) $f = 'tudo';
         $pg = max(1, (int) ($_GET['pg'] ?? 1));
-        $total = AuditLog::contar($start);
+        $total = AuditLog::count($start);
         [$off, $pg, $pages] = Paginator::calc($total, $pg, 30);
-        $this->renderPage('admin/activity-log', ['lista' => AuditLog::listar($start, 30, $off), 'total' => $total, 'filtro' => $f, 'desde' => $day, 'hoje' => $today, 'pg' => $pg, 'paginas' => $pages, 'ini' => $start], 'dashboard', 'Histórico de atividades');
+        $this->renderPage('admin/activity-log', ['lista' => AuditLog::list($start, 30, $off), 'total' => $total, 'filtro' => $f, 'desde' => $day, 'hoje' => $today, 'pg' => $pg, 'paginas' => $pages, 'ini' => $start], 'dashboard', 'Histórico de atividades');
     }
 
     public function usuarios(): void
@@ -145,7 +145,7 @@ class AdminController
     {
         $admin = Auth::requireAdmin();
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') redirect('admin');
-        Csrf::exigir();
+        Csrf::verify();
         $type = (string) ($_POST['tipo'] ?? ''); $action = (string) ($_POST['acao'] ?? ''); $id = (int) ($_POST['id'] ?? 0);
         $reason = trim((string) ($_POST['motivo'] ?? ''));
         $actor = ['admin', (int) $admin['id']];
@@ -204,7 +204,7 @@ class AdminController
                     if (!isset(Admin::ROLES[$role])) $errors['papel'] = 'Escolha o cargo.';
                     if ($errors) { $_SESSION['erros_admin'] = $errors; $_SESSION['old_admin'] = $formData; $goBack(); }
                     [$newAdmin, $temporaryPassword] = Admin::createWithTemporaryPassword($formData['nome'], $formData['email'], $role);
-                    AuditLog::registrar('admin', $newAdmin, 'cadastro', null, null, $actor[0], $actor[1], $formData['nome']);
+                    AuditLog::record('admin', $newAdmin, 'cadastro', null, null, $actor[0], $actor[1], $formData['nome']);
                     Notifier::adminCriado(Admin::findById($newAdmin), $admin, $temporaryPassword, PasswordReset::issueFirstAccess('admin', $newAdmin));
                     flash('ok', 'Administrador ' . ($role === 'raiz' ? 'principal' : 'padrão') . ' criado. A senha provisória e o link para criar a senha foram enviados só para o e-mail dele.');
                 } elseif (in_array($action, ['promover', 'rebaixar'], true)) {
@@ -215,7 +215,7 @@ class AdminController
                     if ($promote && !(int) $target['ativo']) { flash('erro', 'Reative a conta antes de torná-la principal.'); $goBack(); }
                     if ($promote === Admin::isRoot($target)) { flash('erro', $target['nome'] . ($promote ? ' já é administrador principal.' : ' não é administrador principal.')); $goBack(); }
                     Admin::setRole($id, $promote ? 'raiz' : 'admin');
-                    AuditLog::registrar('admin', $id, 'papel_alterado', $promote ? 'admin' : 'raiz', $promote ? 'raiz' : 'admin', $actor[0], $actor[1], $target['nome']);
+                    AuditLog::record('admin', $id, 'papel_alterado', $promote ? 'admin' : 'raiz', $promote ? 'raiz' : 'admin', $actor[0], $actor[1], $target['nome']);
                     Notifier::adminStatus($target, $promote ? 'promovido' : 'rebaixado', $admin);
                     flash('ok', $target['nome'] . ($promote ? ' agora é administrador principal' : ' deixou de ser administrador principal') . ' e foi avisado por e-mail.');
                 } elseif (in_array($action, ['ativar', 'desativar', 'excluir'], true)) {
@@ -226,12 +226,12 @@ class AdminController
                     if ($action !== 'ativar' && (int) $target['ativo'] && Stats::contasRestritas()['admins_ativos'] <= 1) { flash('erro', 'É preciso manter ao menos um administrador ativo.'); $goBack(); }
                     if ($action === 'excluir') {
                         Admin::softDelete($id);
-                        AuditLog::registrar('admin', $id, 'excluida', null, null, $actor[0], $actor[1], $target['nome']);
+                        AuditLog::record('admin', $id, 'excluida', null, null, $actor[0], $actor[1], $target['nome']);
                         Notifier::adminStatus($target, 'excluido', $admin);
                         flash('ok', $target['nome'] . ' foi excluído da lista de administradores e avisado por e-mail.');
                     } else {
                         Admin::setActive($id, $action === 'ativar');
-                        AuditLog::registrar('admin', $id, $action === 'ativar' ? 'desbloqueada' : 'bloqueada', null, null, $actor[0], $actor[1]);
+                        AuditLog::record('admin', $id, $action === 'ativar' ? 'desbloqueada' : 'bloqueada', null, null, $actor[0], $actor[1]);
                         Notifier::adminStatus($target, $action === 'ativar' ? 'reativado' : 'desativado', $admin);
                         flash('ok', 'Conta ' . ($action === 'ativar' ? 'reativada' : 'desativada') . '. ' . $target['nome'] . ' foi avisado por e-mail.');
                     }
@@ -249,7 +249,7 @@ class AdminController
         $company = Company::porId((int) ($_GET['id'] ?? 0));
         if (!$company || $company['status'] === Status::E_ENCERRADA) { http_response_code(404); exit('Empresa não encontrada.'); }
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            Csrf::exigir();
+            Csrf::verify();
             [$file, $error] = Upload::save($_FILES['convenio'] ?? null, ['application/pdf'], ROOT_PATH . Company::AGREEMENT_DIR, true);
             if ($error) {
                 flash('erro', $error);

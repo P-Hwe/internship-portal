@@ -1,4 +1,4 @@
-<?php $c = fn(array $o) => Ui::campo($o, $old, $erros); $ehRaiz = Admin::ehRaiz($adm); ?>
+<?php $c = fn(array $o) => Ui::campo($o, $old, $erros); $ehRaiz = Admin::isRoot($adm); ?>
 <div class="ui-grid-2" style="grid-template-columns:minmax(0,1fr) 340px;align-items:start">
     <section>
         <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px">

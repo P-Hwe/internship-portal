@@ -6,9 +6,6 @@ class CompanyForm
         return strlen($s) >= 8 && preg_match('/[A-Za-z]/', $s) && preg_match('/\d/', $s);
     }
 
-    /** @deprecated Use passwordStrong() */
-    public static function senhaForte(string $s): bool { return self::passwordStrong($s); }
-
     public static function validate(array $d, array $files, string $mode, ?array $current = null): array
     {
         $errors = [];
@@ -48,13 +45,9 @@ class CompanyForm
             if ($cellLen < 10 || $cellLen > 11) $errors['celular'] = 'Celular incompleto.';
         }
         if (($d['email_contato'] ?? '') !== '' && !filter_var($d['email_contato'], FILTER_VALIDATE_EMAIL)) $errors['email_contato'] = 'E-mail inválido.';
-
-        $companyPrefix = isset($current['id']) ? 'company_' . (int) $current['id'] . '_logo' : 'logo';
-        [$logo, $logoError] = Upload::save($files['logo'] ?? null, ['image/jpeg', 'image/png'], ROOT_PATH . '/public/uploads/logos', false, 2, $companyPrefix);
+        [$logo, $logoError] = Upload::save($files['logo'] ?? null, ['image/jpeg', 'image/png'], ROOT_PATH . '/public/uploads/logos', false, 2);
         if ($logoError) $errors['logo'] = $logoError; elseif ($logo) $d['logo'] = 'public/uploads/logos/' . $logo;
-
-        $bannerPrefix = isset($current['id']) ? 'company_' . (int) $current['id'] . '_banner' : 'banner';
-        [$banner, $bannerError] = Upload::save($files['banner'] ?? null, ['image/jpeg', 'image/png'], ROOT_PATH . '/public/uploads/capas', false, UPLOAD_MAX_MB, $bannerPrefix);
+        [$banner, $bannerError] = Upload::save($files['banner'] ?? null, ['image/jpeg', 'image/png'], ROOT_PATH . '/public/uploads/capas', false, UPLOAD_MAX_MB);
         if ($bannerError) $errors['banner'] = $bannerError; elseif ($banner) $d['banner'] = 'public/uploads/capas/' . $banner;
 
         if ($mode === 'cadastro') {
@@ -79,7 +72,4 @@ class CompanyForm
 
         return [$d, $errors];
     }
-
-    /** @deprecated Use validate() */
-    public static function validar(array $d, array $files, string $mode, ?array $current = null): array { return self::validate($d, $files, $mode, $current); }
 }

@@ -16,7 +16,7 @@ class MemberActions
 
         [$id, $temporaryPassword] = CompanyMember::create((int) $company['id'], $name, $email, $role, (int) $actor['id']);
         $member = CompanyMember::find($id);
-        AuditLog::registrar('empresa', (int) $company['id'], 'usuario_criado', null, $role, 'empresa', (int) $company['id'], $name);
+        AuditLog::record('empresa', (int) $company['id'], 'usuario_criado', null, $role, 'empresa', (int) $company['id'], $name);
         Notifier::membroCriado($member, $company, $actor['nome'], $temporaryPassword, PasswordReset::issueFirstAccess('empresa', $id));
         Notifier::membroCoordenacao($member, $company, $actor['nome'], 'criado');
         return [$member, []];
@@ -30,7 +30,7 @@ class MemberActions
         if ($target['papel'] === $role) return null;
         CompanyMember::setRole((int) $target['id'], $role);
         $target = CompanyMember::find((int) $target['id']);
-        AuditLog::registrar('empresa', (int) $company['id'], 'usuario_permissao', null, $role, 'empresa', (int) $company['id'], $target['nome']);
+        AuditLog::record('empresa', (int) $company['id'], 'usuario_permissao', null, $role, 'empresa', (int) $company['id'], $target['nome']);
         Notifier::membroStatus($target, $company, 'permissao', $actor['nome']);
         Notifier::membroCoordenacao($target, $company, $actor['nome'], 'permissao');
         return null;
@@ -48,13 +48,13 @@ class MemberActions
         $actorId = $actorType === 'admin' ? (int) ($actor['id'] ?? 0) : $companyId;
         if ($action === 'excluir') {
             CompanyMember::softDelete((int) $target['id']);
-            AuditLog::registrar('empresa', $companyId, 'usuario_excluido', null, null, $actorType, $actorId, $target['nome']);
+            AuditLog::record('empresa', $companyId, 'usuario_excluido', null, null, $actorType, $actorId, $target['nome']);
             Notifier::membroStatus($target, $company, 'excluido', $actorLabel, $reason);
             return null;
         }
         $active = $action === 'ativar';
         CompanyMember::setActive((int) $target['id'], $active, $actorType);
-        AuditLog::registrar('empresa', $companyId, $active ? 'usuario_reativado' : 'usuario_desativado', null, null, $actorType, $actorId, $target['nome']);
+        AuditLog::record('empresa', $companyId, $active ? 'usuario_reativado' : 'usuario_desativado', null, null, $actorType, $actorId, $target['nome']);
         Notifier::membroStatus($target, $company, $active ? 'reativado' : 'desativado', $actorLabel, $reason);
         return null;
     }

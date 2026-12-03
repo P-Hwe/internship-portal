@@ -40,7 +40,6 @@ class PartnersController
         view('public/about', ['titulo' => 'Quem fez o ESTAGIA+', 'equipe' => Credits::TEAM, 'demandante' => Credits::DEMANDANTE, 'extensao' => Credits::EXTENSION]);
     }
 
-
     public function perfil(): void
     {
         $company = Company::parceiraPorId((int) ($_GET['id'] ?? 0));
@@ -59,5 +58,3 @@ class PartnersController
         view('public/redirect-external', ['titulo' => 'Saindo do sistema', 'e' => $company, 'destino' => $destination]);
     }
 }
-
-class_alias('PartnersController', 'ParceirasController');

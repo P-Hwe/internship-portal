@@ -5,29 +5,15 @@ class Mailer
     public static int $failures = 0;
     public static ?string $lastError = null;
 
+    /** log (só grava em storage/mail), smtp ou mail. */
     public static function mode(): string
     {
         return strtolower((string) env('MAIL_DRIVER', 'log'));
     }
 
-    public static function modo(): string
-    {
-        return self::mode();
-    }
-
-    public static function recent(int $n = 10): array
-    {
-        return Database::all('SELECT * FROM emails_log ORDER BY id DESC LIMIT ' . (int) $n);
-    }
-
-    public static function recentes(int $n = 10): array
-    {
-        return self::recent($n);
-    }
-
     public static function send(string $para, string $assunto, string $html): bool
     {
-        $driver = strtolower((string) env('MAIL_DRIVER', 'log'));
+        $driver = self::mode();
         $from = (string) env('MAIL_FROM', 'vagas@localhost');
         $fromName = (string) env('MAIL_FROM_NAME', 'Vagas de Estágio - IFSP Guarulhos');
         $error = null;
@@ -67,11 +53,6 @@ class Mailer
         } catch (Throwable $t) {
         }
         return $success;
-    }
-
-    public static function enviar(string $para, string $assunto, string $html): bool
-    {
-        return self::send($para, $assunto, $html);
     }
 
     public static function layout(string $titulo, string $corpoHtml, ?array $botao = null): string

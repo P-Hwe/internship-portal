@@ -112,5 +112,3 @@ class JobController
         view('public/tv', ['vagas' => Vaga::tv(Vaga::publicas())]);
     }
 }
-
-class_alias('JobController', 'VagaController');

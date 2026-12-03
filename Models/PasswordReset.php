@@ -108,16 +108,4 @@ class PasswordReset
         Database::run('DELETE FROM login_tentativas WHERE chave = :c',
             ['c' => hash('sha256', $reset['perfil'] . '|' . mb_strtolower($reset['email']) . '|' . ($_SERVER['REMOTE_ADDR'] ?? 'cli'))]);
     }
-
-    // ── backwards-compatible aliases ──
-    /** @deprecated Use hashCode() */
-    public static function hashCodigo(int $id, string $code): string { return self::hashCode($id, $code); }
-    /** @deprecated Use request() */
-    public static function solicitar(string $profile, string $email): ?array { return self::request($profile, $email); }
-    /** @deprecated Use findByToken() */
-    public static function porToken(string $profile, string $token): ?array { return self::findByToken($profile, $token); }
-    /** @deprecated Use findByCode() */
-    public static function porCodigo(string $profile, string $email, string $code): ?array { return self::findByCode($profile, $email, $code); }
-    /** @deprecated Use complete() */
-    public static function concluir(array $r, string $newPassword): void { self::complete($r, $newPassword); }
 }

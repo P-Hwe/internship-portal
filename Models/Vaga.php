@@ -220,9 +220,9 @@ class Vaga
     }
     public static function criar(array $d, int $empId): int
     {
-        $id = Database::insert('vagas', self::dadosGravar($d) + ['codigo' => 'TMP' . bin2hex(random_bytes(6)), 'empresa_id' => $empId, 'status' => Status::V_AGUARDANDO, 'versao' => 1, 'criado_em' => Database::agora()]);
+        $id = Database::insert('vagas', self::dadosGravar($d) + ['codigo' => 'TMP' . bin2hex(random_bytes(6)), 'empresa_id' => $empId, 'status' => Status::V_AGUARDANDO, 'versao' => 1, 'criado_em' => Database::now()]);
         Database::update('vagas', $id, ['codigo' => sprintf('VG-%s-%04d', date('Y'), $id)]);
-        AuditLog::registrar('vaga', $id, 'criada', null, Status::V_AGUARDANDO, 'empresa', $empId);
+        AuditLog::record('vaga', $id, 'criada', null, Status::V_AGUARDANDO, 'empresa', $empId);
         // primeira publicação: o aviso "empresa aprovada" não precisa mais aparecer
         Database::update('empresas', $empId, ['aprovacao_vista' => 1]);
         return $id;
@@ -250,14 +250,14 @@ class Vaga
         if ($v['status'] === Status::V_ENCERRADA) throw new RuntimeException('Vaga encerrada não pode ser editada.');
         $dif = self::camposAlterados($v, $novo);
         if (!$dif) return [false, $v['status']];
-        $dados = self::dadosGravar($novo + ['imagem' => $v['imagem']]) + ['atualizado_em' => Database::agora(), 'versao' => (int) $v['versao'] + 1];
+        $dados = self::dadosGravar($novo + ['imagem' => $v['imagem']]) + ['atualizado_em' => Database::now(), 'versao' => (int) $v['versao'] + 1];
         $para = $v['status'];
         if (in_array($v['status'], [Status::V_APROVADA, Status::V_REJEITADA], true)) {
             if (!Status::vagaPode($v['status'], Status::V_AGUARDANDO)) throw new RuntimeException('Transição inválida.');
             $para = Status::V_AGUARDANDO; $dados['status'] = $para; $dados['motivo'] = null; $dados['avaliado_em'] = null;
         }
         Database::update('vagas', $id, $dados);
-        AuditLog::registrar('vaga', $id, $v['status'] === Status::V_REJEITADA ? 'reenviada' : 'editada', $v['status'], $para, 'empresa', $empId, 'Campos: ' . implode(', ', $dif));
+        AuditLog::record('vaga', $id, $v['status'] === Status::V_REJEITADA ? 'reenviada' : 'editada', $v['status'], $para, 'empresa', $empId, 'Campos: ' . implode(', ', $dif));
         return [true, $para];
     }
 
@@ -267,16 +267,16 @@ class Vaga
         $v = Database::one('SELECT status FROM vagas WHERE id = :i', ['i' => $id]);
         if (!$v || !Status::vagaPode($v['status'], $para)) return false;
         $d = ['status' => $para, 'motivo' => $para === Status::V_REJEITADA ? $motivo : null];
-        if (in_array($para, [Status::V_APROVADA, Status::V_REJEITADA], true)) $d['avaliado_em'] = Database::agora();
+        if (in_array($para, [Status::V_APROVADA, Status::V_REJEITADA], true)) $d['avaliado_em'] = Database::now();
         if ($para === Status::V_ENCERRADA) $d['aviso_encerrada'] = 1;
         Database::update('vagas', $id, $d);
-        AuditLog::registrar('vaga', $id, $para === Status::V_APROVADA ? 'aprovada' : ($para === Status::V_REJEITADA ? 'rejeitada' : 'encerrada'), $v['status'], $para, $atorTipo, $atorId, $motivo);
+        AuditLog::record('vaga', $id, $para === Status::V_APROVADA ? 'aprovada' : ($para === Status::V_REJEITADA ? 'rejeitada' : 'encerrada'), $v['status'], $para, $atorTipo, $atorId, $motivo);
         return true;
     }
     public static function alternarDestaque(int $id, string $atorTipo, ?int $atorId): void
     {
         Database::run('UPDATE vagas SET destaque = 1 - destaque WHERE id = :i', ['i' => $id]);
-        AuditLog::registrar('vaga', $id, 'destaque', null, null, $atorTipo, $atorId);
+        AuditLog::record('vaga', $id, 'destaque', null, null, $atorTipo, $atorId);
     }
 
     /** Rotina diária (cron). NÃO muda o estado: vaga expirada continua no sistema (a situação vem das datas). Só envia avisos. @return array [expiradas avisadas, vencendo avisadas] */
@@ -287,7 +287,7 @@ class Vaga
         foreach (Database::all($q . " WHERE v.status = 'aprovada' AND v.aviso_encerrada = 0 AND v.data_limite < :h", ['h' => $h]) as $r) {
             $v = self::hidratar($r);
             Database::update('vagas', (int) $v['id'], ['aviso_encerrada' => 1]);
-            AuditLog::registrar('vaga', (int) $v['id'], 'expirada', 'publicada', 'expirada', 'sistema', null);
+            AuditLog::record('vaga', (int) $v['id'], 'expirada', 'publicada', 'expirada', 'sistema', null);
             Notifier::vagaEncerrada($v, $v['empresa']); $exp++;
         }
         foreach (Database::all($q . " WHERE v.status = 'aprovada' AND v.aviso_vencendo = 0 AND v.data_limite >= :h AND v.data_limite <= :t", ['h' => $h, 't' => $em3]) as $r) {
@@ -303,7 +303,7 @@ class Vaga
         $v = self::porId($id);
         if (!$v || $v['status'] !== Status::V_APROVADA) throw new RuntimeException('Vaga não pode ser encerrada.');
         Database::update('vagas', $id, ['status' => Status::V_ENCERRADA, 'motivo' => $motivo, 'aviso_encerrada' => 1]);
-        AuditLog::registrar('vaga', $id, 'encerrada', Status::V_APROVADA, Status::V_ENCERRADA, 'empresa', (int) $v['empresa_id'], $motivo);
+        AuditLog::record('vaga', $id, 'encerrada', Status::V_APROVADA, Status::V_ENCERRADA, 'empresa', (int) $v['empresa_id'], $motivo);
     }
 
     public static function dispensarAviso(int $id): void

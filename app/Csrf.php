@@ -14,8 +14,4 @@ class Csrf
             exit('Sessão expirada. Volte, recarregue a página e tente novamente.');
         }
     }
-    public static function exigir(): void
-    {
-        self::verify();
-    }
 }

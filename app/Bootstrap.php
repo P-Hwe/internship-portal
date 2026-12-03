@@ -43,10 +43,4 @@ class Bootstrap
             return 'Erro de banco de dados: ' . $msg;
         return 'Detalhes em storage/erro.log.';
     }
-
-    // ── backwards-compatible aliases ──
-    /** @deprecated Use ensure() */
-    public static function garantir(): void { self::ensure(); }
-    /** @deprecated Use hint() */
-    public static function dica(Throwable $t): string { return self::hint($t); }
 }

@@ -66,9 +66,6 @@ class Auth
         return self::admin() ? 'admin' : (self::empresa() ? 'empresa' : null);
     }
 
-    /** @deprecated Use role() */
-    public static function perfil(): ?string { return self::role(); }
-
     public static function normalize(): void
     {
         if (!empty($_SESSION['admin_id']) && !empty($_SESSION['empresa_id'])) {
@@ -90,9 +87,6 @@ class Auth
         $_SESSION['_inicio'] = $sessionStart;
     }
 
-    /** @deprecated Use normalize() */
-    public static function normalizar(): void { self::normalize(); }
-
     public static function blockIfWrongRole(string $wanted): void
     {
         $current = self::role();
@@ -101,9 +95,6 @@ class Auth
             redirect($wanted === 'admin' ? 'admin-login' : 'empresa-login');
         }
     }
-
-    /** @deprecated Use blockIfWrongRole() */
-    public static function bloquearSeOutroPerfil(string $wanted): void { self::blockIfWrongRole($wanted); }
 
     public static function requireCompany(bool $passwordChangePage = false): array
     {
@@ -119,9 +110,6 @@ class Auth
         return $company;
     }
 
-    /** @deprecated Use requireCompany() */
-    public static function exigirEmpresa(): array { return self::requireCompany(); }
-
     public static function requireAdmin(bool $passwordChangePage = false): array
     {
         self::blockIfWrongRole('admin');
@@ -136,9 +124,6 @@ class Auth
         return $admin;
     }
 
-    /** @deprecated Use requireAdmin() */
-    public static function exigirAdmin(bool $paginaDeTroca = false): array { return self::requireAdmin($paginaDeTroca); }
-
     public static function deny(string $resource = 'resource'): void
     {
         $role = self::role() ?? 'anonimo';
@@ -148,9 +133,6 @@ class Auth
         render('shared/error', ['titulo' => 'Não encontrado', 'msg' => 'O item não existe ou você não tem acesso a ele.', 'area' => $currentRole ?? 'empresa', 'secao' => '', 'emp' => self::empresa() ?? [], 'adm' => self::admin() ?? []], $currentRole ? 'app' : 'auth');
         exit;
     }
-
-    /** @deprecated Use deny() */
-    public static function recusar(string $motivo = 'recurso'): void { self::deny($motivo); }
 
     public static function login(string $profile, string $email, string $password): array
     {
@@ -214,9 +196,6 @@ class Auth
         return [$user, null];
     }
 
-    /** @deprecated Use login() */
-    public static function entrar(string $perfil, string $email, string $senha): array { return self::login($perfil, $email, $senha); }
-
     public static function startSession(string $profile, int $id, ?string $email = null, ?int $memberId = null): void
     {
         session_regenerate_id(true);
@@ -230,9 +209,6 @@ class Auth
         self::log($profile, $id, $email, 'login_ok');
     }
 
-    /** @deprecated Use startSession() */
-    public static function iniciarSessao(string $perfil, int $id, ?string $email = null): void { self::startSession($perfil, $id, $email); }
-
     public static function logout(string $profile): void
     {
         self::log($profile, (int) ($_SESSION[$profile . '_id'] ?? 0) ?: null, null, 'logout');
@@ -240,9 +216,6 @@ class Auth
         if ($profile === 'empresa') unset($_SESSION['empresa_usuario_id']);
         session_regenerate_id(true);
     }
-
-    /** @deprecated Use logout() */
-    public static function sair(string $perfil): void { self::logout($perfil); }
 
     private static function loginAttempts(string $key): int
     {
