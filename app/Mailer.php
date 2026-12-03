@@ -40,8 +40,9 @@ class Mailer
             if ($driver === 'smtp') {
                 $success = self::smtp($para, $assunto, $html, $from, $fromName);
             } elseif ($driver === 'mail') {
-                $h = "MIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\nFrom: " . self::nome($fromName) . " <$from>\r\n" . self::replyTo();
-                $success = @mail($para, self::assunto($assunto), $html, $h);
+                [$type, $body] = self::corpo($html);
+                $h = "MIME-Version: 1.0\r\nContent-Type: $type\r\nFrom: " . self::nome($fromName) . " <$from>\r\n" . self::replyTo();
+                $success = @mail($para, self::assunto($assunto), $body, $h);
                 if (!$success) {
                     $error = 'mail() falhou: este servidor não tem envio local configurado. Use MAIL_DRIVER=smtp.';
                 }
@@ -96,9 +97,32 @@ class Mailer
     {
         return '=?UTF-8?B?' . base64_encode($s) . '?=';
     }
-    private static function assunto(string $s): string
+
+    /** Assunto em pedaços de até 75 caracteres (RFC 2047), dobrados em várias linhas; longos não quebram em nenhum leitor. */
+    public static function assunto(string $s): string
     {
-        return '=?UTF-8?B?' . base64_encode($s) . '?=';
+        return mb_encode_mimeheader($s, 'UTF-8', 'B', "\r\n", strlen('Subject: '));
+    }
+
+    /** Versão em texto puro do HTML (vai junto como alternativa: filtros de spam penalizam e-mail só em HTML). */
+    public static function texto(string $html): string
+    {
+        $t = preg_replace('#<(style|head)[^>]*>.*?</\1>#is', '', $html) ?? $html;
+        $t = preg_replace('#<a\s[^>]*href="([^"]+)"[^>]*>(.*?)</a>#is', '$2: $1', $t) ?? $t;
+        $t = preg_replace('#<br\s*/?>#i', "\n", $t) ?? $t;
+        $t = preg_replace('#</(p|h1|h2|tr|div|li)>#i', "\n\n", $t) ?? $t;
+        $t = html_entity_decode(strip_tags($t), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $t = preg_replace("/[ \t]+/", ' ', $t) ?? $t;
+        $t = preg_replace("/ *\n */", "\n", $t) ?? $t;
+        return trim((string) preg_replace("/\n{3,}/", "\n\n", $t));
+    }
+
+    /** Corpo multipart/alternative (texto + HTML), em base64. @return array{0:string,1:string} [Content-Type, corpo] */
+    public static function corpo(string $html): array
+    {
+        $b = 'b' . bin2hex(random_bytes(12));
+        $part = fn(string $type, string $content) => "--$b\r\nContent-Type: $type; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($content));
+        return ["multipart/alternative; boundary=\"$b\"", $part('text/plain', self::texto($html)) . $part('text/html', $html) . "--$b--\r\n"];
     }
 
     private static function smtp(string $para, string $assunto, string $html, string $from, string $fromName): bool
@@ -153,9 +177,9 @@ class Mailer
         $command("MAIL FROM:<$from>", '250');
         $command("RCPT TO:<$para>", '25');
         $command('DATA', '354');
+        [$type, $body] = self::corpo($html);
         $message = self::replyTo() . "Date: " . date('r') . "\r\nMessage-ID: <" . bin2hex(random_bytes(8)) . '@' . $ehlo . ">\r\nFrom: " . self::nome($fromName) . " <$from>\r\nTo: <$para>\r\nSubject: " . self::assunto($assunto)
-            . "\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
-            . chunk_split(base64_encode($html));
+            . "\r\nMIME-Version: 1.0\r\nContent-Type: $type\r\n\r\n" . $body;
         fwrite($socket, $message . "\r\n.\r\n");
         $r = $read();
         if (strpos($r, '250') !== 0) {
