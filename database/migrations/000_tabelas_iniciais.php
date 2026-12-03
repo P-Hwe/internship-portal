@@ -17,7 +17,5 @@ return [
             $pdo->exec("INSERT INTO migracoes (nome, aplicado_em) VALUES ('$nome', NOW())");
         }
     },
-    'down' => function (PDO $pdo) {
-        $pdo->exec('DROP TABLE IF EXISTS migracoes');
-    },
+    // Sem 'down' de propósito: apagar a tabela migracoes faria o sistema reaplicar todas as migrations.
 ];

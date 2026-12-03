@@ -1,6 +1,7 @@
 <?php
 // Só é incluído pelo sistema; aberto direto pela web não faz nada.
 if (PHP_SAPI !== 'cli' && realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) { http_response_code(404); exit; }
+require_once ROOT_PATH . '/app/helpers.php';
 
 function schema_sql(): array
 {
@@ -64,35 +65,6 @@ function schema_sql(): array
 
 const AREAS_PADRAO = ['Administração', 'Engenharia', 'Logística', 'Marketing', 'Qualidade', 'Tecnologia da Informação', 'Recursos Humanos', 'Financeiro', 'Comercial', 'Saúde', 'Educação', 'Jurídico'];
 
-if (!function_exists('tabela_existe')) {
-    function tabela_existe(string $t): bool
-    {
-        try { Database::pdo()->query("SELECT 1 FROM $t WHERE 1 = 0"); return true; } catch (PDOException $e) { return false; }
-    }
-}
-if (!function_exists('coluna_existe')) {
-    function coluna_existe(string $t, string $c): bool
-    {
-        try { Database::pdo()->query("SELECT $c FROM $t WHERE 1 = 0"); return true; } catch (PDOException $e) { return false; }
-    }
-}
-if (!function_exists('add_coluna')) {
-    function add_coluna(string $t, string $c, string $def): void
-    {
-        if (!coluna_existe($t, $c)) Database::pdo()->exec("ALTER TABLE $t ADD COLUMN $c $def");
-    }
-}
-
-if (!function_exists('migrations')) {
-    function migrations(): array
-    {
-        $l = [];
-        foreach (glob(__DIR__ . '/migrations/*.php') as $f) { $m = require $f; $m['nome'] = basename($f, '.php'); $l[] = $m; }
-        usort($l, fn($a, $b) => strcmp($a['nome'], $b['nome']));
-        return $l;
-    }
-}
-
 function migrar(): array
 {
     $pdo = Database::pdo(); $feitas = [];
@@ -114,20 +86,4 @@ function migrar(): array
         if (!Database::val('SELECT 1 FROM areas WHERE nome = :n', ['n' => $a])) Database::insert('areas', ['nome' => $a, 'padrao' => 1]);
     }
     return $feitas;
-}
-
-if (!function_exists('desfazer_ultima')) {
-    function desfazer_ultima(): ?string
-    {
-        $u = Database::one('SELECT * FROM migracoes ORDER BY id DESC LIMIT 1');
-        if (!$u) return null;
-        foreach (migrations() as $m) {
-            if ($m['nome'] !== $u['nome']) continue;
-            if (empty($m['down'])) throw new RuntimeException("A migration {$m['nome']} não possui rollback.");
-            ($m['down'])(Database::pdo());
-            Database::run('DELETE FROM migracoes WHERE id = :i', ['i' => $u['id']]);
-            return $m['nome'];
-        }
-        return null;
-    }
 }

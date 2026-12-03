@@ -10,7 +10,7 @@ class Bootstrap
         try {
             $pdo->query('SELECT 1 FROM migracoes WHERE 1 = 0');
             $applied        = array_column(Database::all('SELECT nome FROM migracoes'), 'nome');
-            $needsMigration = (bool) array_diff(array_column(migrations(), 'nome'), $applied);
+            $needsMigration = (bool) array_diff(migration_names(), $applied);
         } catch (PDOException $e) {
             $needsMigration = true;
         }
