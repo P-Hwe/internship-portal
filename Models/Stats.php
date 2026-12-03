@@ -4,7 +4,8 @@ class Stats
     public static function empresas(): array
     {
         $r = Database::one("SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'pendente' THEN 1 ELSE 0 END) AS pendente, SUM(CASE WHEN status = 'aprovada' THEN 1 ELSE 0 END) AS aprovada,
-            SUM(CASE WHEN status = 'reprovada' THEN 1 ELSE 0 END) AS reprovada, SUM(CASE WHEN status = 'bloqueada' THEN 1 ELSE 0 END) AS bloqueada FROM empresas");
+            SUM(CASE WHEN status = 'reprovada' THEN 1 ELSE 0 END) AS reprovada, SUM(CASE WHEN status = 'bloqueada' THEN 1 ELSE 0 END) AS bloqueada,
+            SUM(CASE WHEN status = 'encerrada' THEN 1 ELSE 0 END) AS encerrada FROM empresas");
         return array_map('intval', $r ?: []);
     }
 

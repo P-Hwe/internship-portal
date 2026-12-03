@@ -30,6 +30,7 @@ $companyStates = [
     ['Aguardando', (int) ($emp['pendente'] ?? 0), 'var(--chart-3)'],
     ['Reprovadas', (int) ($emp['reprovada'] ?? 0), 'var(--chart-4)'],
     ['Bloqueadas', (int) ($emp['bloqueada'] ?? 0), 'var(--chart-5)'],
+    ['Parceria encerrada', (int) ($emp['encerrada'] ?? 0), 'var(--chart-2)'],
 ];
 $companyTotal = max(1, array_sum(array_column($companyStates, 1)));
 $activityIcon = fn(string $action): array => match (true) {

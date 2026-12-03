@@ -24,6 +24,26 @@ final class AuthTest extends DatabaseTestCase
         self::assertSame(1, TestDatabase::count('acessos_log', "evento = 'login_ok'"));
     }
 
+    public function testCronPrunesOnlyOldLoginAttempts(): void
+    {
+        $old = date('Y-m-d H:i:s', time() - 2 * 86400);
+        Database::insert('login_tentativas', ['chave' => 'velha', 'criado_em' => $old]);
+        Database::insert('login_tentativas', ['chave' => 'recente', 'criado_em' => Database::now()]);
+        self::assertSame(1, Auth::pruneAttempts());
+        self::assertSame(0, TestDatabase::count('login_tentativas', "chave = 'velha'"));
+        self::assertSame(1, TestDatabase::count('login_tentativas', "chave = 'recente'"), 'Tentativas recentes seguram o bloqueio');
+    }
+
+    public function testCompanyStatsCountEndedPartnerships(): void
+    {
+        Factory::company();
+        Factory::company(['status' => Status::E_ENCERRADA]);
+        $s = \Stats::empresas();
+        self::assertSame(2, $s['total']);
+        self::assertSame(1, $s['encerrada']);
+        self::assertSame($s['total'], $s['pendente'] + $s['aprovada'] + $s['reprovada'] + $s['bloqueada'] + $s['encerrada']);
+    }
+
     public function testWrongPasswordIsRejectedAndLogged(): void
     {
         Factory::company(['email' => 'rh@alfa.test']);

@@ -33,4 +33,7 @@ jobs:
           extensions: pdo_mysql, curl, fileinfo, mbstring
           coverage: none
       - run: composer install --no-interaction --no-progress
-      - run: vendor/bin/phpunit
+      - name: Análise estática (PHPStan)
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+      - name: Testes (PHPUnit)
+        run: vendor/bin/phpunit

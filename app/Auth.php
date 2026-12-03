@@ -223,6 +223,13 @@ class Auth
         return (int) Database::val('SELECT COUNT(*) FROM login_tentativas WHERE chave = :c AND criado_em >= :d', ['c' => $key, 'd' => $since]);
     }
 
+    /** Apaga tentativas de login antigas (fora da janela de bloqueio). Chamado pelo cron. */
+    public static function pruneAttempts(): int
+    {
+        $since = date('Y-m-d H:i:s', time() - max(self::RATE_WINDOW_MIN * 60, 86400));
+        return Database::run('DELETE FROM login_tentativas WHERE criado_em < :d', ['d' => $since])->rowCount();
+    }
+
     public static function hash(string $password): string
     {
         return password_hash($password, PASSWORD_DEFAULT);

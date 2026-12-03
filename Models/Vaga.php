@@ -9,7 +9,7 @@ class Vaga
     private const CONTEUDO = ['titulo', 'tipo', 'area', 'modalidade', 'local', 'bolsa', 'carga_horas_dia', 'carga_dias', 'carga_turno', 'descricao', 'atividades', 'requisitos',
         'requisitos_desejaveis', 'beneficios', 'data_publicacao', 'data_limite', 'contato', 'imagem', 'link_site', 'link_linkedin', 'link_candidatura', 'link_plataforma'];
 
-    public static function linhas(?string $t): array { return array_values(array_filter(array_map('trim', preg_split('/\R/u', (string) $t)), 'strlen')); }
+    public static function linhas(?string $t): array { return array_values(array_filter(array_map('trim', preg_split('/\R/u', (string) $t)), fn($s) => $s !== '')); }
     /** Lista de itens (um por linha): sem repetidos, até 20 itens de 120 caracteres. */
     public static function normalizarLista(?string $t): string
     {
