@@ -47,7 +47,9 @@ $foto = function () use ($tabelas): array {
 };
 $antes = $foto();
 $mailDir = ROOT_PATH . '/storage/mail';
-$mailsAntes = is_dir($mailDir) ? scandir($mailDir) : [];
+$mailDirExistia = is_dir($mailDir);
+$listarMails = fn() => is_dir($mailDir) ? array_values(array_diff(scandir($mailDir), ['.', '..'])) : [];
+$mailsAntes = $listarMails();
 echo "Banco: " . count($tabelas) . " tabelas (todas InnoDB). PHP " . PHP_VERSION . ". APP_ENV=" . app_env() . "\n";
 
 $pdo = Database::pdo();
@@ -173,7 +175,8 @@ try {
     echo "\n  ERRO   " . get_class($t) . ': ' . $t->getMessage() . ' em ' . basename($t->getFile()) . ':' . $t->getLine() . "\n";
 } finally {
     if ($pdo->inTransaction()) $pdo->rollBack();
-    foreach (array_diff(is_dir($mailDir) ? scandir($mailDir) : [], $mailsAntes) as $f) @unlink("$mailDir/$f");
+    foreach (array_diff($listarMails(), $mailsAntes) as $f) @unlink("$mailDir/$f");
+    if (!$mailDirExistia && is_dir($mailDir) && $listarMails() === []) @rmdir($mailDir);   // a pasta foi criada pelo modo log
     $_SESSION = [];
     session_destroy();
 }
@@ -183,7 +186,7 @@ echo "\n== Limpeza ==\n";
 $depois = $foto();
 $dif = array_keys(array_diff_assoc($depois, $antes));
 $ok($dif === [], $dif ? 'Banco MUDOU em: ' . implode(', ', $dif) : 'Banco idêntico ao de antes (contagens e maiores ids de ' . count($antes) . ' tabelas)');
-$ok(array_diff(is_dir($mailDir) ? scandir($mailDir) : [], $mailsAntes) === [], 'Nenhum arquivo de e-mail sobrou');
+$ok(array_diff($listarMails(), $mailsAntes) === [] && is_dir($mailDir) === $mailDirExistia, 'Nenhum arquivo ou pasta de e-mail sobrou');
 
 echo "\n" . ($falhas ? "RESULTADO: $falhas falha(s)\n" : "RESULTADO: tudo OK\n");
 ob_end_flush();
