@@ -1,4 +1,6 @@
 <?php
+// Script de manutenção: só roda pelo terminal (php database/arquivo.php), nunca pela web.
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require_once __DIR__ . '/../config.php';
 
 // Carrega os helpers/bootstrap caso a função app_env() não esteja no config.php

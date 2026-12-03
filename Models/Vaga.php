@@ -193,10 +193,6 @@ class Vaga
     }
     public static function areas(): array { return array_column(Database::all('SELECT nome FROM areas ORDER BY padrao DESC, nome'), 'nome'); }
 
-    private static function semAcento(string $s): string
-    {
-        return mb_strtolower(strtr(trim($s), ['á'=>'a','à'=>'a','ã'=>'a','â'=>'a','é'=>'e','ê'=>'e','í'=>'i','ó'=>'o','ô'=>'o','õ'=>'o','ú'=>'u','ç'=>'c','Á'=>'a','À'=>'a','Ã'=>'a','Â'=>'a','É'=>'e','Ê'=>'e','Í'=>'i','Ó'=>'o','Ô'=>'o','Õ'=>'o','Ú'=>'u','Ç'=>'c']));
-    }
     /** "Outra área": cria (ou reaproveita) a área. @return array [nome|null, erro|null] */
     public static function resolverArea(string $escolha, string $outra): array
     {
@@ -204,7 +200,7 @@ class Vaga
         $nome = preg_replace('/\s+/u', ' ', trim($outra));
         if (mb_strlen($nome) < 3 || mb_strlen($nome) > 60) return [null, 'Informe o nome da área (3 a 60 caracteres).'];
         $nome = mb_strtoupper(mb_substr($nome, 0, 1)) . mb_substr($nome, 1);
-        foreach (self::areas() as $a) { if (self::semAcento($a) === self::semAcento($nome)) return [$a, null]; }
+        foreach (self::areas() as $a) { if (texto_busca($a) === texto_busca($nome)) return [$a, null]; }
         Database::insert('areas', ['nome' => $nome, 'padrao' => 0]);
         return [$nome, null];
     }

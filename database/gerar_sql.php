@@ -1,5 +1,6 @@
 <?php
-
+// Script de manutenção: só roda pelo terminal (php database/arquivo.php), nunca pela web.
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/schema.php';
 echo "-- Vagas de Estágio - IFSP Guarulhos | esquema MySQL/MariaDB\n-- Importe no phpMyAdmin (aba Importar) com o banco já selecionado.\n";

@@ -141,6 +141,17 @@ function parse_money(string $s): ?float
     return parse_dinheiro($s);
 }
 
+/** Texto para comparação em buscas: minúsculas e sem acentos ("ESTÁGIO" e "estagio" viram "estagio"). */
+function texto_busca(string $s): string
+{
+    static $map = [
+        'á' => 'a', 'à' => 'a', 'ã' => 'a', 'â' => 'a', 'ä' => 'a', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e',
+        'í' => 'i', 'ì' => 'i', 'î' => 'i', 'ï' => 'i', 'ó' => 'o', 'ò' => 'o', 'õ' => 'o', 'ô' => 'o', 'ö' => 'o',
+        'ú' => 'u', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ç' => 'c', 'ñ' => 'n',
+    ];
+    return strtr(mb_strtolower(trim($s)), $map);
+}
+
 function fone_fmt(string $d): string
 {
     $d = preg_replace('/\D/', '', $d);

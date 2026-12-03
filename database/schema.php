@@ -1,4 +1,6 @@
 <?php
+// Só é incluído pelo sistema; aberto direto pela web não faz nada.
+if (PHP_SAPI !== 'cli' && realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) { http_response_code(404); exit; }
 
 function schema_sql(): array
 {
