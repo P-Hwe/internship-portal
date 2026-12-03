@@ -60,7 +60,4 @@ class Database
     }
 
     public static function now(): string { return date('Y-m-d H:i:s'); }
-
-    /** @deprecated Use now() — kept because it appears in many DB insert arrays */
-    public static function agora(): string { return self::now(); }
 }

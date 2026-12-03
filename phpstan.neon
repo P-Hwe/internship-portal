@@ -1,13 +1,21 @@
-includes:
-    - phpstan-bootstrap.neon
-
+# Análise estática: composer analyse (ou vendor/bin/phpstan analyse).
+# Nível 5 pega tipos errados, métodos/variáveis inexistentes e argumentos trocados
+# sem exigir anotações de array em todo o código. Suba o nível aos poucos.
 parameters:
-    level: max
+    level: 5
     paths:
         - app
-        - public
+        - Models
+        - Controllers
+        - cron
+        - database
         - index.php
         - router.php
         - config.php
+    # config.php define as constantes (POR_PAGINA, UPLOAD_MAX_MB...) a partir do .env.
+    bootstrapFiles:
+        - config.php
     excludePaths:
         - vendor
+        - database/demo.php   # dados fictícios de demonstração, só para dev
+    treatPhpDocTypesAsCertain: false

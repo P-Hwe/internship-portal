@@ -1,0 +1,33 @@
+@startuml estados-vaga
+title Vaga — estados (app/Status.php: JOB_TRANSITIONS)
+
+[*] --> aguardando_aprovacao : empresa cria\n(precisa de convênio)
+
+aguardando_aprovacao --> aprovada : Coordenação aprova\n(empresa com convênio)
+aguardando_aprovacao --> rejeitada : Coordenação rejeita\n(com motivo)
+rejeitada --> aguardando_aprovacao : empresa corrige\ne reenvia
+aprovada --> aguardando_aprovacao : empresa edita\n(volta para análise)
+aprovada --> encerrada : empresa ou Coordenação encerra
+encerrada --> [*]
+
+state aprovada {
+  [*] --> agendada
+  agendada : hoje < data_publicacao
+  agendada --> publicada : chega data_publicacao
+  publicada : data_publicacao <= hoje <= data_limite\naparece no mural
+  publicada --> expirada : passa data_limite
+  expirada : hoje > data_limite\n(cron avisa a empresa)
+}
+
+note right of aprovada
+  A "situação" (agendada / publicada / expirada)
+  não é gravada: é calculada pela data de hoje
+  em Status::situacaoVaga() (PHP) e
+  Status::sqlSituacao() (filtros SQL).
+end note
+
+note left of encerrada
+  Encerrar parceria da empresa encerra
+  todas as vagas dela de uma vez.
+end note
+@enduml

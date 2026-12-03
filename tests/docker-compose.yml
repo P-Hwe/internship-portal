@@ -1,0 +1,34 @@
+# Ambiente descartável para a suíte de testes.
+#   docker compose -f tests/docker-compose.yml run --rm php composer install
+#   docker compose -f tests/docker-compose.yml run --rm php vendor/bin/phpunit
+#   docker compose -f tests/docker-compose.yml down
+# O banco roda em memória (tmpfs): nada do seu banco de desenvolvimento é usado nem alterado.
+name: estagia-tests
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: estagia_test
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  php:
+    build: .
+    working_dir: /app
+    volumes:
+      - ..:/app
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: estagia_test
+      DB_USER: root
+      DB_PASSWORD: root
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["vendor/bin/phpunit"]

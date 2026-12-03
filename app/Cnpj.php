@@ -49,13 +49,4 @@ class Cnpj
         $d1 = self::checkDigit($c);
         return $c . $d1 . self::checkDigit($c . $d1);
     }
-
-    /** @deprecated Use clean() */
-    public static function limpar(string $value): string     { return self::clean($value); }
-    /** @deprecated Use format() */
-    public static function formatar(string $value): string   { return self::format($value); }
-    /** @deprecated Use isValid() */
-    public static function valido(string $value): bool       { return self::isValid($value); }
-    /** @deprecated Use complete() */
-    public static function completar(string $base): string   { return self::complete($base); }
 }

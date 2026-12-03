@@ -39,8 +39,7 @@ public/uploads/teste/*
 # Arquivos de desenvolvimento e teste
 # (NÃO para produção - main branch)
 # ============================================
-tests/
-test/
+/.phpunit.cache/
 _docs/
 seed/
 scripts/testar-email.php

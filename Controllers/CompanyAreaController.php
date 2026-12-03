@@ -53,7 +53,7 @@ class CompanyAreaController
         $emp = Auth::requireCompany();
         $v   = Vaga::daEmpresaPorId((int) $emp['id'], (int) ($_GET['id'] ?? 0));
         if (!$v) Auth::deny('vaga');
-        $this->page('company/job-detail', ['emp' => $emp, 'v' => $v, 'hist' => AuditLog::da('vaga', (int) $v['id'])], 'vagas', $v['titulo']);
+        $this->page('company/job-detail', ['emp' => $emp, 'v' => $v, 'hist' => AuditLog::forEntity('vaga', (int) $v['id'])], 'vagas', $v['titulo']);
     }
 
     /** GET /painel/desempenho */
@@ -89,7 +89,7 @@ class CompanyAreaController
         if (!CompanyMember::isPrincipal($emp['usuario'])) Auth::deny('encerrar');
         $erro = null;
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            Csrf::exigir();
+            Csrf::verify();
             if (Cnpj::clean((string) ($_POST['cnpj'] ?? '')) !== (string) $emp['cnpj']) $erro = 'O CNPJ digitado não é o da empresa.';
             elseif (!password_verify((string) ($_POST['senha'] ?? ''), (string) $emp['usuario']['senha_hash'])) $erro = 'Senha incorreta.';
             elseif (empty($_POST['confirmo'])) $erro = 'Marque a confirmação para continuar.';
@@ -113,7 +113,7 @@ class CompanyAreaController
         $erros = [];
         $old   = $emp;
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            Csrf::exigir();
+            Csrf::verify();
             if (($_POST['acao'] ?? '') === 'reenviar') {
                 if (Company::mudarStatus((int) $emp['id'], Status::E_PENDENTE, null, 'empresa', (int) $emp['id'])) {
                     Notifier::empresaCadastrada(Company::porId((int) $emp['id']));
@@ -122,7 +122,7 @@ class CompanyAreaController
                 redirect('painel');
             }
             $old = limpar_post($_POST) + ['logo' => $emp['logo'], 'banner' => $emp['banner']];
-            [$dados, $erros] = CompanyForm::validar($old, $_FILES, 'perfil', $emp);
+            [$dados, $erros] = CompanyForm::validate($old, $_FILES, 'perfil', $emp);
             if (!$erros) {
                 if (empty($dados['logo']))   $dados['logo']   = $emp['logo'];
                 elseif ($emp['logo']   && $dados['logo']   !== $emp['logo'])   @unlink(ROOT_PATH . '/' . $emp['logo']);
@@ -165,14 +165,14 @@ class CompanyAreaController
         }
         $erros = [];
         $old   = $atual
-            ? JobForm::paraFormulario($atual)
+            ? JobForm::toFormData($atual)
             : ['remuneracao_tipo' => 'valor', 'data_publicacao' => date('Y-m-d'),
                'contato' => $emp['email_contato'] ?? $emp['email'],
                'dias' => ['seg', 'ter', 'qua', 'qui', 'sex']];
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            Csrf::exigir();
+            Csrf::verify();
             $old = limpar_post($_POST);
-            [$dados, $erros] = JobForm::validar($old, $_FILES, $atual);
+            [$dados, $erros] = JobForm::validate($old, $_FILES, $atual);
             if (!$erros) {
                 if ($atual) {
                     [$mudou, $para] = Vaga::atualizar($id, $dados, (int) $emp['id']);
@@ -205,7 +205,7 @@ class CompanyAreaController
     {
         $emp = Auth::requireCompany();
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') redirect('empresa-vagas');
-        Csrf::exigir();
+        Csrf::verify();
         $v = Vaga::daEmpresaPorId((int) $emp['id'], (int) ($_POST['id'] ?? ($_GET['id'] ?? 0)));
         if (!$v) Auth::deny('vaga');
         if (Vaga::mudarStatus((int) $v['id'], Status::V_ENCERRADA, null, 'empresa', (int) $emp['id'])) {
@@ -225,7 +225,7 @@ class CompanyAreaController
         $actor = $emp['usuario'];
         if (!CompanyMember::canManageUsers($actor)) Auth::deny('usuarios');
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            Csrf::exigir();
+            Csrf::verify();
             $action = (string) ($_POST['acao'] ?? '');
             $page = max(1, (int) ($_POST['pg'] ?? 1));
             if ($action === 'criar') {
@@ -268,7 +268,7 @@ class CompanyAreaController
         $member = $emp['usuario'];
         $error = null;
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            Csrf::exigir();
+            Csrf::verify();
             $current = (string) ($_POST['atual'] ?? '');
             $new = (string) ($_POST['nova'] ?? '');
             if (!password_verify($current, $member['senha_hash'])) $error = 'A senha atual (provisória) não confere.';
@@ -289,7 +289,7 @@ class CompanyAreaController
     {
         $emp = Auth::requireCompany();
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            Csrf::exigir();
+            Csrf::verify();
             Company::dispensarAviso((int) $emp['id']);
         }
         redirect('painel');

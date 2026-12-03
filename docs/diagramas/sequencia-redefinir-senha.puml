@@ -1,0 +1,42 @@
+@startuml sequencia-redefinir-senha
+title "Esqueci a senha" — PasswordReset
+autonumber
+
+actor Usuário
+participant AuthController as AC
+participant PasswordReset as PR
+participant Notifier
+participant "Admin /\nCompanyMember" as Model
+database MySQL
+
+Usuário -> AC : POST /senha/esqueci (e-mail)
+AC -> PR : request(perfil, e-mail)
+alt e-mail cadastrado
+  PR -> MySQL : INSERT senha_resets\n(hash do token + hash do código de 6 dígitos, validade)
+  AC -> Notifier : senhaRedefinicao(link com token, código)
+  Notifier -> Usuário : e-mail
+end
+AC --> Usuário : sempre a mesma mensagem\n("se este e-mail tiver cadastro...")
+
+alt pelo link
+  Usuário -> AC : GET /senha/redefinir?token=...
+  AC -> PR : findByToken()
+else pelo código
+  Usuário -> AC : e-mail + código
+  AC -> PR : findByCode() — conta tentativas;\nao atingir o limite, invalida
+end
+alt inválido / vencido / usado
+  AC --> Usuário : mensagem de link inválido
+end
+Usuário -> AC : nova senha (forte) + confirmação
+AC -> PR : complete()
+PR -> Model : changePassword() — novo hash, trocar_senha = 0
+PR -> MySQL : marca todos os resets da conta como usados;\nlimpa tentativas de login
+AC -> Notifier : senhaAlterada()
+Notifier -> Usuário : e-mail de confirmação
+
+note over Model
+  O hash novo não bate com a marca _pw das
+  sessões antigas: todas caem no próximo acesso.
+end note
+@enduml

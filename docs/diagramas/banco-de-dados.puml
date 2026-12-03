@@ -1,0 +1,147 @@
+@startuml banco-de-dados
+title ESTAGIA+ — Banco de dados (MySQL)
+hide circle
+skinparam linetype ortho
+
+entity empresas {
+  * id : INT <<PK>>
+  --
+  cnpj : VARCHAR(14) <<UNIQUE>>
+  razao_social, nome, descricao
+  segmento, porte
+  endereco, cep, logradouro, numero,
+  complemento, bairro, cidade, uf
+  responsavel, cargo, telefone, celular
+  email <<UNIQUE>>, email_contato
+  site, linkedin, link_principal, logo, banner
+  senha_hash (legado: espelho do Responsável)
+  termo_arquivo, termos_aceitos_em
+  status : pendente|aprovada|reprovada|bloqueada|encerrada
+  motivo, aprovacao_vista
+  convenio_arquivo, convenio_assinado_em
+  criado_em, avaliado_em, ultimo_acesso, encerrada_em
+}
+
+entity empresa_usuarios {
+  * id : INT <<PK>>
+  --
+  * empresa_id : INT <<FK>>
+  nome, email <<UNIQUE>>, senha_hash
+  papel : principal|gestor|membro
+  ativo, trocar_senha, desativado_por
+  criado_por, criado_em, ultimo_acesso, excluido_em
+}
+
+entity vagas {
+  * id : INT <<PK>>
+  --
+  codigo <<UNIQUE>>
+  * empresa_id : INT <<FK>>
+  titulo, tipo, area, modalidade, local
+  bolsa, carga_horaria, carga_horas_dia, carga_dias, carga_turno
+  descricao, atividades, requisitos,
+  requisitos_desejaveis, beneficios
+  data_publicacao, data_limite
+  contato, imagem, link_site, link_linkedin,
+  link_candidatura, link_plataforma
+  destaque
+  status : aguardando_aprovacao|aprovada|rejeitada|encerrada
+  motivo, versao
+  criado_em, atualizado_em, avaliado_em
+  aviso_vencendo, aviso_encerrada
+}
+
+entity admins {
+  * id : INT <<PK>>
+  --
+  nome, email <<UNIQUE>>, senha_hash
+  papel : raiz|admin
+  ativo, trocar_senha
+  criado_em, ultimo_acesso, excluido_em
+}
+
+entity historico {
+  * id : INT <<PK>>
+  --
+  entidade : empresa|vaga|admin
+  entidade_id
+  acao, de, para
+  ator_tipo : admin|empresa|sistema
+  ator_id
+  ator_usuario_id
+  detalhe, criado_em
+}
+
+entity senha_resets {
+  * id : INT <<PK>>
+  --
+  perfil : admin|empresa
+  usuario_id
+  token_hash, codigo_hash
+  expira_em, usado_em, tentativas, criado_em
+}
+
+entity notificacoes {
+  * id : INT <<PK>>
+  --
+  tipo, referencia_id, mensagem, lida, criado_em
+}
+
+entity acessos_log {
+  * id : INT <<PK>>
+  --
+  perfil, usuario_id, email, evento
+  ip, agente, criado_em
+}
+
+entity login_tentativas {
+  * id : INT <<PK>>
+  --
+  chave (sha256 de perfil|e-mail|IP ou IP)
+  criado_em
+}
+
+entity emails_log {
+  * id : INT <<PK>>
+  --
+  destinatario, assunto
+  status : enviado|simulado|falha
+  erro, criado_em
+}
+
+entity visitas {
+  * id : INT <<PK>>
+  --
+  tipo : home|vaga|empresa|empresas|saida
+  ref_id, visitante, criado_em
+}
+
+entity areas {
+  * id : INT <<PK>>
+  --
+  nome <<UNIQUE>>, padrao
+}
+
+entity migracoes {
+  * id : INT <<PK>>
+  --
+  nome <<UNIQUE>>, aplicada_em
+}
+
+empresas ||--o{ empresa_usuarios : "tem"
+empresas ||--o{ vagas : "publica"
+vagas }o..|| areas : "area (por nome)"
+historico }o..|| empresas : "entidade/ator (lógico)"
+historico }o..|| vagas : "entidade (lógico)"
+historico }o..|| admins : "entidade/ator (lógico)"
+historico }o..o| empresa_usuarios : "ator_usuario_id (lógico)"
+senha_resets }o..|| admins : "perfil=admin"
+senha_resets }o..|| empresa_usuarios : "perfil=empresa"
+notificacoes }o..|| empresas : "referencia_id (lógico)"
+visitas }o..o| vagas : "ref_id (lógico)"
+
+note bottom of historico
+  Linhas pontilhadas = relação lógica (sem FOREIGN KEY):
+  a tabela guarda "tipo + id" e serve a várias entidades.
+end note
+@enduml

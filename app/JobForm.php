@@ -64,9 +64,7 @@ class JobForm
         if ($d['link_candidatura'] && $platform === '') $errors['link_plataforma'] = 'Informe onde o processo seletivo acontece.';
         if (($d['contato'] ?? '') !== '' && !filter_var($d['contato'], FILTER_VALIDATE_EMAIL)) $errors['contato'] = 'E-mail inválido.';
         if (($d['contato'] ?? '') === '' && !$d['link_candidatura']) $errors['contato'] = 'Informe um e-mail ou um link para candidatura.';
-
-        $filePrefix    = isset($current['id']) ? 'job_' . (int) $current['id'] . '_banner' : 'job_banner';
-        [$uploadedFile, $uploadError] = Upload::save($files['banner'] ?? null, ['image/jpeg', 'image/png'], ROOT_PATH . '/public/uploads/banners', false, UPLOAD_MAX_MB, $filePrefix);
+        [$uploadedFile, $uploadError] = Upload::save($files['banner'] ?? null, ['image/jpeg', 'image/png'], ROOT_PATH . '/public/uploads/banners', false, UPLOAD_MAX_MB);
         if ($uploadError) $errors['banner'] = $uploadError;
         elseif ($uploadedFile) $d['imagem'] = 'public/uploads/banners/' . $uploadedFile;
 
@@ -128,9 +126,4 @@ class JobForm
             'link_plataforma'      => (string) $v['link_plataforma'],
         ];
     }
-
-    /** @deprecated Use validate() */
-    public static function validar(array $d, array $files, ?array $atual = null): array { return self::validate($d, $files, $atual); }
-    /** @deprecated Use toFormData() */
-    public static function paraFormulario(array $v): array { return self::toFormData($v); }
 }

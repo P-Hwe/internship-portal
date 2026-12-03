@@ -119,6 +119,7 @@ class CompanyMember
         if ($member && $member['papel'] === self::PRINCIPAL) {
             Database::update('empresas', (int) $member['empresa_id'], ['senha_hash' => $hash]);
         }
+        Auth::keepSessionAfterPasswordChange('empresa', $id);
     }
 
     public static function touchLogin(int $id): void
