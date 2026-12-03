@@ -11,8 +11,26 @@ class Mailer
         return strtolower((string) env('MAIL_DRIVER', 'log'));
     }
 
+    /** Endereço que recebe TODOS os e-mails no lugar dos destinatários (homologação e testes). Vazio = desligado. */
+    public static function redirectTo(): ?string
+    {
+        $to = trim((string) env('MAIL_REDIRECT_TO', ''));
+        return filter_var($to, FILTER_VALIDATE_EMAIL) ? $to : null;
+    }
+
+    /** fulano@dominio.com -> f***@dominio.com (o destinatário real não vaza para a caixa de teste). */
+    public static function mask(string $email): string
+    {
+        [$user, $domain] = array_pad(explode('@', $email, 2), 2, '');
+        return mb_substr($user, 0, 1) . '***@' . $domain;
+    }
+
     public static function send(string $para, string $assunto, string $html): bool
     {
+        if (($redirect = self::redirectTo()) && strcasecmp($redirect, $para) !== 0) {
+            $assunto = '[para ' . self::mask($para) . '] ' . $assunto;
+            $para = $redirect;
+        }
         $driver = self::mode();
         $from = (string) env('MAIL_FROM', 'vagas@localhost');
         $fromName = (string) env('MAIL_FROM_NAME', 'Vagas de Estágio - IFSP Guarulhos');
