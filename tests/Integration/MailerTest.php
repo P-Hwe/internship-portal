@@ -43,6 +43,37 @@ final class MailerTest extends DatabaseTestCase
         self::assertStringContainsString('Para: fulano@empresa.test', $this->lastMailFile());
     }
 
+    public function testLongAccentedSubjectIsFoldedAndDecodesBack(): void
+    {
+        $s = '[para r***@ifsp.edu.br] Vaga editada aguarda nova aprovação: Estágio em Análise e Desenvolvimento de Sistemas – manhã';
+        $enc = Mailer::assunto($s);
+        foreach (explode("\r\n", $enc) as $i => $line) {
+            self::assertLessThanOrEqual(76 - ($i === 0 ? 9 : 0), strlen($line), 'Linha do assunto longa demais: ' . $line);
+        }
+        self::assertSame($s, mb_decode_mimeheader($enc));
+    }
+
+    public function testPlainTextVersionKeepsTextAndLinks(): void
+    {
+        $html = Mailer::layout('Vaga aprovada', '<p>A vaga <strong>Estágio &amp; TI</strong> foi aprovada.</p>', ['Ver vaga no site', 'https://vagas.test/vaga/1']);
+        $t = Mailer::texto($html);
+        self::assertStringNotContainsString('<', $t);
+        self::assertStringContainsString('A vaga Estágio & TI foi aprovada.', $t);
+        self::assertStringContainsString('Ver vaga no site: https://vagas.test/vaga/1', $t);
+    }
+
+    public function testBodyHasTextAndHtmlAlternatives(): void
+    {
+        [$type, $body] = Mailer::corpo('<p>Olá, mundo</p>');
+        self::assertMatchesRegularExpression('/^multipart\/alternative; boundary="(b[0-9a-f]{24})"$/', $type);
+        preg_match('/boundary="([^"]+)"/', $type, $m);
+        self::assertSame(2, substr_count($body, "--{$m[1]}\r\nContent-Type: "));
+        self::assertStringContainsString('text/plain; charset=UTF-8', $body);
+        self::assertStringContainsString('text/html; charset=UTF-8', $body);
+        self::assertStringEndsWith("--{$m[1]}--\r\n", $body);
+        self::assertStringContainsString(base64_encode('Olá, mundo'), str_replace("\r\n", '', $body));
+    }
+
     public function testSmtpFailureIsReportedAndLogged(): void
     {
         putenv('MAIL_DRIVER=smtp');

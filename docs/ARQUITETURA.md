@@ -48,6 +48,18 @@ As URLs ficam em `app/Router.php` (`ROUTES`) e os controllers em `index.php` (`$
 
 Com `PRETTY_URLS=0` o site usa `index.php?p=rota&id=12` (para servidores sem `mod_rewrite`).
 
+### Swagger (contrato de cada rota)
+
+O detalhe de cada rota (método, parâmetros, campos dos formulários com limites, quem pode acessar e
+cada resposta: 200, 302, 404, 410, 419, arquivos e CSV) está em [`docs/api/openapi.yaml`](api/openapi.yaml)
+(OpenAPI 3.1). O sistema responde HTML, não JSON; o Swagger serve como referência e checklist de testes.
+
+- **Ver no navegador:** `php -S localhost:8081 -t docs/api` e abrir `http://localhost:8081` (Swagger UI;
+  só a leitura, sem "Try it out", porque os POST exigem sessão e token CSRF).
+- **Validar:** `npx @redocly/cli lint docs/api/openapi.yaml --config docs/api/redocly.yaml`.
+- **Manter em dia:** `tests/Unit/OpenApiTest.php` falha se uma rota de `Router::ROUTES` não estiver no
+  Swagger (ou se o Swagger tiver caminho que não existe). Rota nova = `ROUTES` + `index.php` + `openapi.yaml`.
+
 ## Banco de dados
 
 MySQL 8 via PDO (`app/Database.php`). Todas as consultas usam parâmetros (`:nome`), nunca
