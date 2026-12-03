@@ -46,7 +46,7 @@ function schema_sql(): array
         FOREIGN KEY (empresa_id) REFERENCES empresas(id))$fim";
     $t[] = "CREATE TABLE IF NOT EXISTS historico (
         id $pk, entidade VARCHAR(10) NOT NULL, entidade_id INT NOT NULL, acao VARCHAR(30) NOT NULL, de VARCHAR(25) NULL, para VARCHAR(25) NULL,
-        ator_tipo VARCHAR(10) NOT NULL, ator_id INT NULL, detalhe VARCHAR(300) NULL, criado_em $dt NOT NULL)$fim";
+        ator_tipo VARCHAR(10) NOT NULL, ator_id INT NULL, ator_usuario_id INT NULL, detalhe VARCHAR(300) NULL, criado_em $dt NOT NULL)$fim";
     $t[] = "CREATE TABLE IF NOT EXISTS acessos_log (
         id $pk, perfil VARCHAR(10) NOT NULL, usuario_id INT NULL, email VARCHAR(120) NULL, evento VARCHAR(15) NOT NULL,
         ip VARCHAR(45) NULL, agente VARCHAR(160) NULL, criado_em $dt NOT NULL)$fim";
