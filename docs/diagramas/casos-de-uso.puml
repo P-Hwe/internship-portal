@@ -1,0 +1,71 @@
+@startuml casos-de-uso
+title ESTAGIA+ — Casos de uso
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Estudante\n(visitante)" as Est
+actor "Responsável\nda empresa" as Resp
+actor "Gestor" as Gest
+actor "Recrutador" as Rec
+actor "Administrador" as Adm
+actor "Administrador\nprincipal (raiz)" as Raiz
+actor "Cron diário" as Cron
+
+Rec <|-- Gest
+Gest <|-- Resp
+Adm <|-- Raiz
+
+rectangle "Portal público" {
+  usecase "Buscar e filtrar vagas" as UC1
+  usecase "Ver vaga e se candidatar\n(link externo)" as UC2
+  usecase "Ver empresas parceiras" as UC3
+  usecase "Modo TV (campus)" as UC4
+}
+
+rectangle "Painel da empresa" {
+  usecase "Cadastrar empresa\n(envia termo assinado)" as E1
+  usecase "Criar / editar / encerrar vaga" as E2
+  usecase "Editar perfil da empresa" as E3
+  usecase "Ver convênio" as E4
+  usecase "Ver desempenho (visitas)" as E5
+  usecase "Gerenciar usuários da empresa" as E6
+  usecase "Encerrar parceria (LGPD)" as E7
+  usecase "Trocar / redefinir senha" as E8
+}
+
+rectangle "Painel da Coordenação" {
+  usecase "Aprovar / reprovar / bloquear empresa" as A1
+  usecase "Anexar convênio assinado" as A2
+  usecase "Aprovar / rejeitar / destacar vaga" as A3
+  usecase "Relatórios e exportação CSV" as A4
+  usecase "Histórico de atividade" as A5
+  usecase "Gerenciar usuários das empresas" as A6
+  usecase "Criar / promover / desativar\nadministradores" as A7
+}
+
+usecase "Avisar vagas vencendo/expiradas\ne limpar tentativas de login" as C1
+
+Est --> UC1
+Est --> UC2
+Est --> UC3
+Est --> UC4
+
+Resp --> E1
+Rec --> E2
+Rec --> E3
+Rec --> E4
+Rec --> E8
+Gest --> E5
+Gest --> E6
+Resp --> E7
+
+Adm --> A1
+Adm --> A2
+Adm --> A3
+Adm --> A4
+Adm --> A5
+Adm --> A6
+Raiz --> A7
+
+Cron --> C1
+@enduml

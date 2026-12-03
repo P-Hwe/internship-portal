@@ -1,6 +1,11 @@
 <?php
 require_once __DIR__ . '/config.php';
 
+// Nenhuma tela usa listas na URL: ?busca[]=x viraria array e derrubaria a página (erro 500).
+foreach ($_GET as $k => $v) {
+    if (!is_scalar($v)) unset($_GET[$k]);
+}
+
 Auth::normalize();
 
 $rotas = [
@@ -63,9 +68,6 @@ if ($pagina === null) {
     } else {
         $pagina = '404';
     }
-}
-if (isset($_GET['id']) && !is_scalar($_GET['id'])) {
-    unset($_GET['id']);
 }
 SecurityHeaders::send(is_string($pagina) ? $pagina : null);
 if (!is_string($pagina) || !isset($rotas[$pagina])) {

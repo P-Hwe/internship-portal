@@ -84,7 +84,7 @@ $facts = [
       <?= Ui::logo($emp, 48) ?>
       <div>
         <strong><?= e($emp['nome']) ?></strong>
-        <p><?= e(implode(' · ', array_filter([$emp['segmento'] ?? '', 'CNPJ ' . Cnpj::formatar($emp['cnpj'])]))) ?></p>
+        <p><?= e(implode(' · ', array_filter([$emp['segmento'] ?? '', 'CNPJ ' . Cnpj::format($emp['cnpj'])]))) ?></p>
         <p><?= e($emp['endereco']) ?></p>
       </div>
       <a class="vb-btn" href="<?= url('empresa', ['id' => $emp['id']]) ?>">Ver empresa</a>

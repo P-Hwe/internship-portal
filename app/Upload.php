@@ -42,9 +42,4 @@ class Upload
         readfile($path);
         exit;
     }
-
-    public static function salvar(?array $f, array $mimes, string $dest, bool $required, ?int $maxMb = null): array
-    {
-        return self::save($f, $mimes, $dest, $required, $maxMb);
-    }
 }

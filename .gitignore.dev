@@ -38,8 +38,7 @@ public/uploads/teste/*
 # ============================================
 # Arquivos de teste e desenvolvimento
 # ============================================
-tests/
-test/
+/.phpunit.cache/
 _docs/
 seed/
 

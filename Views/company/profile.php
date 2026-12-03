@@ -78,7 +78,7 @@
         <div class="ui-card" style="margin-top:14px">
             <h2>Situação <?= Ui::statusEmpresa($emp['status']) ?></h2>
             <dl class="ui-kv" style="grid-template-columns:100px 1fr">
-                <dt>CNPJ</dt><dd><?= e(Cnpj::formatar($emp['cnpj'])) ?></dd>
+                <dt>CNPJ</dt><dd><?= e(Cnpj::format($emp['cnpj'])) ?></dd>
                 <dt>E-mail de acesso</dt><dd><?= e($emp['email']) ?></dd>
                 <dt>Cadastro</dt><dd><?= data_br(substr($emp['criado_em'], 0, 10)) ?></dd>
             </dl>

@@ -1,0 +1,45 @@
+@startuml sequencia-login
+title Login (empresa ou Coordenação) — Auth::login()
+autonumber
+
+actor Usuário
+participant AuthController as Ctrl
+participant Csrf
+participant Auth
+database MySQL
+
+Usuário -> Ctrl : POST /empresa/login (e-mail, senha, _csrf)
+Ctrl -> Csrf : verify()
+alt token inválido
+  Csrf --> Usuário : 419 Sessão expirada
+end
+Ctrl -> Auth : login(perfil, e-mail, senha)
+Auth -> MySQL : conta tentativas (15 min)\npor e-mail+IP e por IP
+alt >= 5 (e-mail+IP) ou >= 30 (IP)
+  Auth --> Ctrl : "Muitas tentativas"
+end
+Auth -> MySQL : busca usuário por e-mail
+Auth -> Auth : password_verify\n(hash falso se e-mail não existe,\npara não revelar cadastro)
+alt senha errada / e-mail inexistente
+  Auth -> MySQL : INSERT login_tentativas (2 chaves)
+  Auth -> MySQL : acessos_log "login_falha"
+  Auth --> Ctrl : "E-mail ou senha incorretos."
+end
+alt conta desativada ou empresa bloqueada
+  Auth --> Ctrl : mensagem de conta desativada/bloqueada
+end
+Auth -> MySQL : apaga tentativas desta chave
+Auth -> Auth : session_regenerate_id()\nnovo CSRF\n_pw = marca do hash da senha\n_inicio/_ultima = agora
+Auth -> MySQL : ultimo_acesso, acessos_log "login_ok"
+Ctrl --> Usuário : 302 /painel (ou /admin)
+
+note over Auth
+  A cada requisição seguinte, Auth::empresa()/admin()
+  compara _pw com o hash atual: se a senha foi trocada
+  em outro lugar, a sessão cai.
+end note
+
+alt trocar_senha = 1 (senha provisória)
+  Ctrl --> Usuário : qualquer página → 302 /painel/senha
+end
+@enduml

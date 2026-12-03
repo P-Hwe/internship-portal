@@ -35,7 +35,7 @@ class Company
             'status' => Status::E_PENDENTE, 'criado_em' => Database::now(),
         ]);
         CompanyMember::createPrincipal($id, $data['responsavel'], $data['email'], $hash);
-        AuditLog::registrar('empresa', $id, 'cadastro', null, Status::E_PENDENTE, 'empresa', $id);
+        AuditLog::record('empresa', $id, 'cadastro', null, Status::E_PENDENTE, 'empresa', $id);
         return $id;
     }
 
@@ -45,7 +45,7 @@ class Company
         if (array_key_exists('logo',   $data)) $fields['logo']   = $data['logo'];
         if (array_key_exists('banner', $data)) $fields['banner'] = $data['banner'];
         Database::update('empresas', $id, $fields);
-        AuditLog::registrar('empresa', $id, 'perfil', null, null, 'empresa', $id);
+        AuditLog::record('empresa', $id, 'perfil', null, null, 'empresa', $id);
     }
 
     public static function mudarStatus(int $id, string $to, ?string $reason, string $actorType, ?int $actorId): bool
@@ -59,7 +59,7 @@ class Company
         if ($to === Status::E_PENDENTE) $data['avaliado_em'] = null;
         Database::update('empresas', $id, $data);
         $action = [Status::E_APROVADA => $company['status'] === Status::E_BLOQUEADA ? 'desbloqueada' : 'aprovada', Status::E_REPROVADA => 'reprovada', Status::E_BLOQUEADA => 'bloqueada', Status::E_PENDENTE => 'reenviada'][$to];
-        AuditLog::registrar('empresa', $id, $action, $company['status'], $to, $actorType, $actorId, $reason);
+        AuditLog::record('empresa', $id, $action, $company['status'], $to, $actorType, $actorId, $reason);
         return true;
     }
 
@@ -158,7 +158,7 @@ class Company
                 'email_contato' => null, 'site' => null, 'linkedin' => null, 'logo' => null, 'banner' => null, 'senha_hash' => '', 'termo_arquivo' => null,
                 'convenio_arquivo' => null, 'convenio_assinado_em' => null, 'motivo' => null, 'status' => Status::E_ENCERRADA, 'encerrada_em' => Database::now(),
             ]);
-            AuditLog::registrar('empresa', $id, 'parceria_encerrada', $company['status'], Status::E_ENCERRADA, 'empresa', $id, $openJobs ? $openJobs . ' vaga(s) retiradas do mural' : null);
+            AuditLog::record('empresa', $id, 'parceria_encerrada', $company['status'], Status::E_ENCERRADA, 'empresa', $id, $openJobs ? $openJobs . ' vaga(s) retiradas do mural' : null);
             $pdo->commit();
         } catch (Throwable $t) {
             $pdo->rollBack();
@@ -177,7 +177,7 @@ class Company
         $previous = Database::val('SELECT convenio_arquivo FROM empresas WHERE id = :i', ['i' => $id]);
         Database::update('empresas', $id, ['convenio_arquivo' => $file, 'convenio_assinado_em' => Database::now()]);
         if ($previous && $previous !== $file) @unlink(ROOT_PATH . self::AGREEMENT_DIR . basename((string) $previous));
-        AuditLog::registrar('empresa', $id, 'convenio_assinado', null, null, 'admin', $adminId, $previous ? 'nova versão' : null);
+        AuditLog::record('empresa', $id, 'convenio_assinado', null, null, 'admin', $adminId, $previous ? 'nova versão' : null);
     }
 
     public static function comContagem(int $id): ?array
@@ -214,5 +214,3 @@ class Company
 
     public static function segmentoTxt(array $company): string { return $company['segmento'] ?: 'Segmento não informado'; }
 }
-
-class_alias('Company', 'Empresa');

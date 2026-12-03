@@ -43,14 +43,14 @@
             <dt>Razão social</dt>
             <dd><?= e($e['razao_social'] ?: '-') ?></dd>
             <dt>CNPJ</dt>
-            <dd><span class="ui-code"><?= e(Cnpj::formatar($e['cnpj'])) ?></span></dd>
+            <dd><span class="ui-code"><?= e(Cnpj::format($e['cnpj'])) ?></span></dd>
             <dt>Endereço</dt>
             <dd><?= e($e['endereco']) ?></dd>
             <dt>Site</dt>
-            <dd><?= $e['site'] ? '<a href="' . e($e['site']) . '" target="_blank" rel="noopener noreferrer nofollow">' . e(Link::dominio($e['site'])) . '</a>' : '-' ?>
+            <dd><?= $e['site'] ? '<a href="' . e($e['site']) . '" target="_blank" rel="noopener noreferrer nofollow">' . e(Link::domain($e['site'])) . '</a>' : '-' ?>
             </dd>
             <dt>LinkedIn</dt>
-            <dd><?= $e['linkedin'] ? '<a href="' . e($e['linkedin']) . '" target="_blank" rel="noopener noreferrer nofollow">' . e(Link::dominio($e['linkedin'])) . '</a>' : '-' ?>
+            <dd><?= $e['linkedin'] ? '<a href="' . e($e['linkedin']) . '" target="_blank" rel="noopener noreferrer nofollow">' . e(Link::domain($e['linkedin'])) . '</a>' : '-' ?>
             </dd>
             <dt>Link principal</dt>
             <dd><?= $e['link_principal'] === 'linkedin' ? 'LinkedIn' : 'Site oficial' ?></dd>

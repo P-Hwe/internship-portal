@@ -12,7 +12,7 @@ class AuthController
         if (Auth::empresa()) redirect('painel');
         $error = null; $email = '';
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            Csrf::exigir();
+            Csrf::verify();
             $email = trim((string) ($_POST['email'] ?? ''));
             [$u, $error] = Auth::login('empresa', $email, (string) ($_POST['senha'] ?? ''));
             if ($u) redirect($this->destino());
@@ -25,7 +25,7 @@ class AuthController
         if (Auth::admin()) redirect('admin');
         $error = null; $email = filter_var($_GET['email'] ?? '', FILTER_VALIDATE_EMAIL) ?: '';
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            Csrf::exigir();
+            Csrf::verify();
             $email = trim((string) ($_POST['email'] ?? ''));
             [$u, $error] = Auth::login('admin', $email, (string) ($_POST['senha'] ?? ''));
             if ($u) redirect('admin');
@@ -36,7 +36,7 @@ class AuthController
     public function sair(): void
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') redirect('home');
-        Csrf::exigir();
+        Csrf::verify();
         $profile = ($_POST['perfil'] ?? '') === 'admin' ? 'admin' : 'empresa';
         if (Auth::role() === $profile) Auth::logout($profile);
         flash('ok', 'Você saiu da conta.');
@@ -65,7 +65,7 @@ class AuthController
     {
         $profile = $this->perfilSenha();
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') $this->voltarLogin($profile);
-        Csrf::exigir();
+        Csrf::verify();
         $email   = trim((string) ($_POST['email'] ?? ''));
         $request = PasswordReset::request($profile, $email);
         if ($request) Notifier::senhaRedefinicao($profile, $request['usuario'], $request['token'], $request['codigo']);
@@ -78,7 +78,7 @@ class AuthController
     {
         $profile = $this->perfilSenha();
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') $this->voltarLogin($profile);
-        Csrf::exigir();
+        Csrf::verify();
         $token       = (string) ($_POST['token'] ?? '');
         $email       = trim((string) ($_POST['email'] ?? ''));
         $code        = preg_replace('/\D/', '', (string) ($_POST['codigo'] ?? ''));

@@ -1,0 +1,120 @@
+@startuml componentes
+title ESTAGIA+ — Componentes
+skinparam componentStyle rectangle
+
+actor Navegador
+node "Apache (cPanel)\nou php -S router.php" as Web
+
+package "Entrada" {
+  [.htaccess / router.php] as Gate
+  [index.php\n(front controller + tabela de rotas)] as Index
+  [config.php\n(.env, constantes, autoload,\nsessão, helpers globais)] as Config
+  [public/heartbeat.php] as Heart
+}
+
+package "app/ (infraestrutura)" {
+  [Router] as Router
+  [SecurityHeaders] as Sec
+  [Auth] as Auth
+  [Csrf] as Csrf
+  [Bootstrap] as Boot
+  [Database (PDO)] as DB
+  [Upload] as Upload
+  [Mailer (SMTP)] as Mailer
+  [Notifier] as Notifier
+  [AuditLog] as Audit
+  [Status] as Status
+  [CompanyForm / JobForm\nCnpj / Link] as Forms
+  [MemberActions] as Members
+}
+
+package "Controllers/" {
+  [JobController] as JC
+  [PartnersController] as PC
+  [AuthController] as AC
+  [CompanyController] as CC
+  [CompanyAreaController] as CAC
+  [AdminController] as ADC
+}
+
+package "Models/" {
+  [Vaga] as Vaga
+  [Company] as Company
+  [CompanyMember] as CM
+  [Admin] as Admin
+  [PasswordReset] as PR
+  [Visits / Notification / Stats] as Misc
+}
+
+package "Views/" {
+  [layouts / public / company /\nadmin / partials / shared] as Views
+}
+
+database "MySQL" as MySQL
+folder "storage/\n(termos, convenios,\nmail, erro.log)" as Storage
+folder "public/uploads/" as Uploads
+cloud "Servidor SMTP" as SMTP
+[cron/rotina.php] as Cron
+package "database/" {
+  [schema.php + migrations/] as Schema
+  [migrate.php / seed.php /\ndemo.php (só terminal)] as Scripts
+}
+
+Navegador --> Web
+Web --> Gate
+Gate --> Index
+Index --> Config
+Index --> Router
+Index --> Sec
+Index --> Auth
+Index --> Boot
+Boot --> Schema
+Index --> JC
+Index --> PC
+Index --> AC
+Index --> CC
+Index --> CAC
+Index --> ADC
+
+CAC --> Csrf
+ADC --> Csrf
+CC --> Forms
+CAC --> Forms
+CAC --> Members
+ADC --> Members
+JC --> Vaga
+CAC --> Vaga
+ADC --> Vaga
+CC --> Company
+ADC --> Company
+AC --> PR
+ADC --> Admin
+Auth --> CM
+Auth --> Admin
+
+Vaga --> Audit
+Company --> Audit
+Vaga --> Status
+Company --> Status
+Notifier --> Mailer
+Mailer --> SMTP
+Upload --> Storage
+Upload --> Uploads
+
+JC --> Views
+CAC --> Views
+ADC --> Views
+
+Vaga --> DB
+Company --> DB
+CM --> DB
+Admin --> DB
+PR --> DB
+Misc --> DB
+Audit --> DB
+DB --> MySQL
+
+Cron --> Vaga
+Cron --> Auth
+Scripts --> Schema
+@enduml
