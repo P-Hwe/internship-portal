@@ -27,6 +27,32 @@ class Auth
         } catch (Throwable $e) { }
     }
 
+    /** Impressão curta do hash da senha guardada na sessão: se a senha mudar, as outras sessões caem. */
+    private static function passwordTag(string $hash): string
+    {
+        return substr(hash('sha256', 'pw|' . $hash), 0, 24);
+    }
+
+    /** Sessão aberta antes da última troca de senha? (sessões sem a marca, de antes desta versão, são aceitas e marcadas). */
+    private static function passwordChanged(string $hash): bool
+    {
+        $tag = self::passwordTag($hash);
+        if (!isset($_SESSION['_pw'])) {
+            $_SESSION['_pw'] = $tag;
+            return false;
+        }
+        return !hash_equals((string) $_SESSION['_pw'], $tag);
+    }
+
+    /** Depois que o próprio usuário troca a senha, mantém a sessão DELE válida (as demais caem). */
+    public static function keepSessionAfterPasswordChange(string $profile, int $userId): void
+    {
+        $current = $profile === 'admin' ? (int) ($_SESSION['admin_id'] ?? 0) : (int) ($_SESSION['empresa_usuario_id'] ?? 0);
+        if ($current !== $userId) return;
+        $user = $profile === 'admin' ? Admin::findById($userId) : CompanyMember::find($userId);
+        if ($user) $_SESSION['_pw'] = self::passwordTag((string) $user['senha_hash']);
+    }
+
     public static function empresa(): ?array
     {
         $id = (int) ($_SESSION['empresa_id'] ?? 0);
@@ -35,8 +61,9 @@ class Auth
         $memberId = (int) ($_SESSION['empresa_usuario_id'] ?? 0);
         $member = $memberId ? CompanyMember::find($memberId) : CompanyMember::principalOf($id);
         if (!$company || $company['status'] === Status::E_BLOQUEADA
-            || !$member || (int) $member['empresa_id'] !== $id || !(int) $member['ativo']) {
-            unset($_SESSION['empresa_id'], $_SESSION['empresa_usuario_id']);
+            || !$member || (int) $member['empresa_id'] !== $id || !(int) $member['ativo']
+            || self::passwordChanged((string) $member['senha_hash'])) {
+            unset($_SESSION['empresa_id'], $_SESSION['empresa_usuario_id'], $_SESSION['_pw']);
             return null;
         }
         $_SESSION['empresa_usuario_id'] = (int) $member['id'];
@@ -54,8 +81,8 @@ class Auth
         $id = (int) ($_SESSION['admin_id'] ?? 0);
         if (!$id) return null;
         $admin = Admin::findById($id);
-        if (!$admin || !(int) $admin['ativo']) {
-            unset($_SESSION['admin_id']);
+        if (!$admin || !(int) $admin['ativo'] || self::passwordChanged((string) $admin['senha_hash'])) {
+            unset($_SESSION['admin_id'], $_SESSION['_pw']);
             return null;
         }
         return $admin;
@@ -170,14 +197,17 @@ class Auth
             return [null, 'Esta conta está bloqueada. Fale com a Coordenação.'];
         }
         Database::run('DELETE FROM login_tentativas WHERE chave = :c', ['c' => $key]);
-        if (password_needs_rehash($user['senha_hash'], PASSWORD_DEFAULT)) {
-            Database::update($isAdmin ? 'admins' : 'empresa_usuarios', (int) $user['id'], ['senha_hash' => self::hash($password)]);
+        $hash = $user['senha_hash'];
+        if (password_needs_rehash($hash, PASSWORD_DEFAULT)) {
+            $hash = self::hash($password);
+            Database::update($isAdmin ? 'admins' : 'empresa_usuarios', (int) $user['id'], ['senha_hash' => $hash]);
         }
         if ($current && $current !== $profile) {
             self::logout($current);
         }
         session_regenerate_id(true);
         unset($_SESSION['_csrf']);
+        $_SESSION['_pw'] = self::passwordTag($hash);
         $_SESSION['_ultima'] = $_SESSION['_inicio'] = time();
         if ($isAdmin) {
             $_SESSION['admin_id'] = $accountId;
@@ -199,11 +229,13 @@ class Auth
     public static function startSession(string $profile, int $id, ?string $email = null, ?int $memberId = null): void
     {
         session_regenerate_id(true);
+        unset($_SESSION['_pw']);
         $_SESSION[$profile === 'admin' ? 'admin_id' : 'empresa_id'] = $id;
         if ($profile === 'empresa') {
             $_SESSION['empresa_usuario_id'] = $memberId ?: (int) (CompanyMember::principalOf($id)['id'] ?? 0);
             if ($_SESSION['empresa_usuario_id']) CompanyMember::touchLogin($_SESSION['empresa_usuario_id']);
         }
+        self::keepSessionAfterPasswordChange($profile, $profile === 'admin' ? $id : (int) $_SESSION['empresa_usuario_id']);
         $_SESSION['_ultima'] = $_SESSION['_inicio'] = time();
         Database::update($profile === 'admin' ? 'admins' : 'empresas', $id, ['ultimo_acesso' => Database::now()]);
         self::log($profile, $id, $email, 'login_ok');
@@ -212,7 +244,7 @@ class Auth
     public static function logout(string $profile): void
     {
         self::log($profile, (int) ($_SESSION[$profile . '_id'] ?? 0) ?: null, null, 'logout');
-        unset($_SESSION[$profile === 'admin' ? 'admin_id' : 'empresa_id'], $_SESSION['_ultima'], $_SESSION['_inicio']);
+        unset($_SESSION[$profile === 'admin' ? 'admin_id' : 'empresa_id'], $_SESSION['_ultima'], $_SESSION['_inicio'], $_SESSION['_pw']);
         if ($profile === 'empresa') unset($_SESSION['empresa_usuario_id']);
         session_regenerate_id(true);
     }

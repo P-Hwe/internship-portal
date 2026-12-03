@@ -57,6 +57,7 @@ class Admin
     public static function changePassword(int $id, string $newPassword): void
     {
         Database::update('admins', $id, ['senha_hash' => Auth::hash($newPassword), 'trocar_senha' => 0]);
+        Auth::keepSessionAfterPasswordChange('admin', $id);
     }
 
     public static function setRole(int $id, string $role): void

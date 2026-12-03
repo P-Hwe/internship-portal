@@ -170,4 +170,34 @@ final class AccessControlTest extends FeatureTestCase
         $b->post('/sair', ['perfil' => 'empresa'], '/painel');
         self::assertSame(302, $b->get('/painel')->status);
     }
+
+    public function testChangingPasswordEndsOtherSessionsButKeepsYours(): void
+    {
+        Factory::company(['email' => 'rh@alfa.test']);
+        $notebook = new Browser();
+        $celular = new Browser();
+        $notebook->loginCompany('rh@alfa.test');
+        $celular->loginCompany('rh@alfa.test');
+        self::assertSame(200, $celular->get('/painel')->status);
+
+        $res = $notebook->post('/painel/senha', ['atual' => Factory::PASSWORD, 'nova' => 'novaSenha123', 'confirma' => 'novaSenha123'], '/painel/senha');
+        self::assertSame('/painel', $res->location());
+
+        self::assertSame(200, $notebook->get('/painel')->status, 'Quem trocou a senha continua logado');
+        $res = $celular->get('/painel');
+        self::assertSame(302, $res->status, 'A outra sessão cai depois da troca de senha');
+        self::assertStringStartsWith('/empresa/login', (string) $res->location());
+        self::assertStringContainsString('E-mail ou senha incorretos', $celular->loginCompany('rh@alfa.test')->body, 'Senha antiga não entra mais');
+        self::assertSame(302, $celular->loginCompany('rh@alfa.test', 'novaSenha123')->status, 'Senha nova entra');
+    }
+
+    public function testPasswordResetEndsAnOpenAdminSession(): void
+    {
+        $admin = Factory::admin();
+        $b = new Browser();
+        $b->loginAdmin($admin['email']);
+        self::assertSame(200, $b->get('/admin')->status);
+        \Admin::changePassword((int) $admin['id'], 'redefinida123'); // como o fluxo "esqueci a senha" faz
+        self::assertSame(302, $b->get('/admin')->status);
+    }
 }
