@@ -12,7 +12,7 @@ final class OpenApiTest extends TestCase
     /** @return array<string, list<string>> caminho => nomes de rota (x-rota) declarados nele */
     private static function caminhos(): array
     {
-        $yaml = (string) file_get_contents(ROOT_PATH . '/docs/api/openapi.yaml');
+        $yaml = str_replace("\r\n", "\n", (string) file_get_contents(ROOT_PATH . '/docs/api/openapi.yaml'));
         preg_match('/^paths:\n(.*?)^components:/ms', $yaml, $m);
         $paths = [];
         $atual = null;

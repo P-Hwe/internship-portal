@@ -2,7 +2,11 @@
 /**
  * Testa TODOS os avisos por e-mail com o SMTP real da produção, sem escrever para ninguém de verdade.
  *
- *   php tests/producao/emails.php --para=caixa-de-teste@exemplo.com --confirmo
+ *   php tests/producao/emails.php --para=caixa-de-teste@exemplo.com --confirmo [--so=5,8,14] [--intervalo=15]
+ *
+ * --so=        só os avisos com esses números (a ordem da lista abaixo, a partir de 1);
+ * --intervalo= segundos de pausa entre um aviso e outro (padrão 0, tudo de uma vez).
+ * Cada e-mail mostra a resposta do SMTP ("250 OK id=..."): é o id para pedir o rastreio ao provedor.
  *
  * Todos os e-mails vão só para --para (MAIL_REDIRECT_TO); o destinatário original aparece mascarado no
  * assunto. Os dados usados são fictícios (VERIFICACAO-EMAIL) e as linhas que os avisos gravam
@@ -10,8 +14,12 @@
  * Só roda pelo terminal. A pasta tests/ é bloqueada na web.
  */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
-$para = '';
-foreach ($argv ?? [] as $a) if (str_starts_with($a, '--para=')) $para = substr($a, 7);
+$para = ''; $so = []; $intervalo = 0;
+foreach ($argv ?? [] as $a) {
+    if (str_starts_with($a, '--para=')) $para = substr($a, 7);
+    if (str_starts_with($a, '--so=')) $so = array_map('intval', explode(',', substr($a, 5)));
+    if (str_starts_with($a, '--intervalo=')) $intervalo = max(0, (int) substr($a, 12));
+}
 if (!filter_var($para, FILTER_VALIDATE_EMAIL) || !in_array('--confirmo', $argv ?? [], true)) {
     fwrite(STDERR, "Uso: php tests/producao/emails.php --para=caixa@exemplo.com --confirmo\n");
     exit(2);
@@ -78,7 +86,12 @@ $pdo = Database::pdo();
 $pdo->beginTransaction();
 $falhas = 0; $total = 0; $inicio = microtime(true);
 try {
+    $n = 0;
     foreach ($casos as $nome => $chamar) {
+        $n++;
+        if ($so && !in_array($n, $so, true)) continue;
+        if ($intervalo && $total) sleep($intervalo);
+        Mailer::$replies = [];
         $antesEnvio = (int) Database::val('SELECT COALESCE(MAX(id),0) FROM emails_log');
         $f0 = Mailer::$failures; $t0 = microtime(true);
         try { $chamar(); } catch (Throwable $e) { Mailer::$failures++; Mailer::$lastError = $e->getMessage(); }
@@ -86,14 +99,17 @@ try {
         $erro = Mailer::$failures > $f0;
         $total += count($enviados);
         if ($erro || !$enviados) $falhas++;
-        printf("  %-6s %-45s %d e-mail(s) %4.1fs%s\n", $erro || !$enviados ? 'FALHA' : 'OK', $nome, count($enviados), microtime(true) - $t0,
+        printf("  %2d %-6s %-45s %d e-mail(s) %4.1fs%s\n", $n, $erro || !$enviados ? 'FALHA' : 'OK', $nome, count($enviados), microtime(true) - $t0,
             $erro ? '  ' . Mailer::$lastError : '');
-        foreach ($enviados as $m) echo '           - ' . $m['status'] . ': ' . $m['assunto'] . "\n";
+        foreach ($enviados as $i => $m) {
+            echo '           - ' . date('H:i:s') . ' ' . $m['status'] . ': ' . $m['assunto']
+                . (isset(Mailer::$replies[$i]) ? '  <' . Mailer::$replies[$i] . '>' : '') . "\n";
+        }
     }
 } finally {
     $pdo->rollBack();
 }
 $depois = $foto();
-echo "\n$total e-mails em " . round(microtime(true) - $inicio) . "s. Avisos com falha: $falhas de " . count($casos) . ".\n";
+echo "\n$total e-mails em " . round(microtime(true) - $inicio) . "s. Avisos com falha: $falhas de " . ($so ? count($so) : count($casos)) . ".\n";
 echo $antes === $depois ? "Banco idêntico ao de antes (ROLLBACK).\n" : "ATENÇÃO: o banco mudou durante o teste (outra pessoa usando o site?).\n";
 exit($falhas ? 1 : 0);
