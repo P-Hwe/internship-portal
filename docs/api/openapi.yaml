@@ -1,0 +1,1141 @@
+openapi: 3.1.0
+info:
+  title: ESTAGIA+ — Portal de vagas do IFSP Guarulhos (backend PHP)
+  version: "1.0.0"
+  summary: Todas as rotas HTTP do sistema, com parâmetros, formulários, permissões e respostas.
+  description: |
+    O backend é PHP puro com **páginas renderizadas no servidor** (HTML), não uma API JSON.
+    Este documento descreve o contrato HTTP de cada rota para manutenção, testes e auditoria.
+
+    **Como as rotas funcionam**
+    - Todas passam por `index.php` (front controller). A tabela de rotas fica em `app/Router.php`
+      (`Router::ROUTES`) e o despacho em `index.php`.
+    - Com `PRETTY_URLS=1` (padrão) as URLs são limpas (`/vaga/12`). Com `PRETTY_URLS=0` toda rota
+      também funciona como `index.php?p=<nome-da-rota>&id=12`. O nome de cada rota está em `x-rota`.
+    - Parâmetros de query que chegam como lista (`?busca[]=x`) são descartados antes do despacho.
+
+    **Sessão e login**
+    - Cookie de sessão `vagas_sid` (HttpOnly, Secure em HTTPS, SameSite=Lax). Um navegador tem no máximo
+      um perfil logado por vez: entrar como admin encerra a sessão de empresa e vice-versa.
+    - Sessão de empresa expira após `SESSION_IDLE_EMPRESA` s sem uso (padrão 7200); admin após
+      `SESSION_IDLE_ADMIN` (padrão 1800). Trocar a senha derruba as outras sessões da mesma conta.
+    - Rota de empresa sem login → **302** para `/empresa/login?next=...`; rota de admin sem login → **302**
+      para `/admin/login`. Conta com senha provisória → **302** para `/painel/senha` ou `/admin/senha`
+      até criar a senha.
+    - Recurso de outra empresa, ou proibido para o cargo do usuário → **404** (não revela que existe).
+
+    **CSRF**: todo `POST` exige o campo `_csrf` (token da sessão, presente em todo formulário).
+    Sem ele ou inválido → **419** "Sessão expirada".
+
+    **Padrão de resposta dos formulários**: sucesso → **302** (Post/Redirect/Get) com mensagem "flash"
+    na próxima página; erro de validação → **200** com o mesmo formulário, os erros por campo e os dados
+    preenchidos (senhas nunca voltam).
+
+    **Uploads**: o tipo é conferido pelo conteúdo (finfo), não pela extensão. Logo até 2 MB; demais até
+    `UPLOAD_MAX_MB` (padrão 10). Arquivos privados (termos e convênios) ficam fora da pasta pública e só
+    saem pelas rotas de download, com `Cache-Control: private, no-store`.
+
+    **Cabeçalhos de segurança em toda resposta**: `Content-Security-Policy`, `X-Frame-Options: DENY`,
+    `X-Content-Type-Options: nosniff`, `Referrer-Policy`, sem `X-Powered-By`.
+  contact:
+    name: Equipe ESTAGIA+ (IFSP Guarulhos — ADS)
+servers:
+  - url: https://vagas.extensaoifsp.gru.br
+    description: Produção
+  - url: http://localhost:8000
+    description: Desenvolvimento (php -S localhost:8000 router.php)
+security:
+  - {}
+tags:
+  - name: Público
+    description: Mural de vagas e empresas parceiras (sem login). Registram visitas para as estatísticas.
+  - name: Autenticação
+    description: Login, saída e redefinição de senha (empresa e Coordenação).
+  - name: Cadastro de empresa
+    description: Cadastro público de empresa parceira (fica pendente até a Coordenação aprovar).
+  - name: Área da empresa
+    description: "Exige sessão de empresa. Cargos: principal (dono da conta), gestor e membro (Recrutador)."
+  - name: Coordenação
+    description: Painel administrativo. Exige sessão de admin. Ações sobre administradores exigem admin principal (papel raiz).
+  - name: Arquivos
+    description: Downloads privados (PDF/imagem) e exportações CSV.
+
+paths:
+  # ------------------------------------------------------------------ Público
+  /:
+    get:
+      x-rota: home
+      operationId: getHome
+      tags: [Público]
+      summary: Mural de vagas (página inicial)
+      description: Lista as vagas publicadas com busca (sem acento e sem diferenciar maiúsculas), filtros, ordenação e trilhos (novas, recrutador ativo, melhores salários...). Registra uma visita `home`.
+      parameters:
+        - { name: busca, in: query, schema: { type: string }, description: "Texto procurado no título, nome da empresa e resumo." }
+        - { name: tipo, in: query, schema: { $ref: '#/components/schemas/TipoVaga' } }
+        - { name: area, in: query, schema: { type: string }, description: "Área exibida da vaga." }
+        - { name: modalidade, in: query, schema: { $ref: '#/components/schemas/Modalidade' } }
+        - name: ord
+          in: query
+          schema: { type: string, enum: ['', salario, prazo, encerradas, expiradas] }
+          description: "`salario` maior bolsa primeiro; `prazo` data limite mais próxima; `encerradas`/`expiradas` mostram vagas que saíram do ar."
+        - $ref: '#/components/parameters/Pg'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /vaga/{id}:
+    get:
+      x-rota: vaga
+      operationId: getVaga
+      tags: [Público]
+      summary: Detalhe de uma vaga
+      description: Registra uma visita `vaga`. Vagas encerradas/expiradas que ainda são visíveis aparecem sem botão de candidatura.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '404': { description: "A vaga não existe." }
+        '410': { description: "A vaga existe mas não está visível (em análise, rejeitada, empresa bloqueada ou encerrada)." }
+  /encerradas:
+    get:
+      x-rota: encerradas
+      operationId: getEncerradas
+      tags: [Público]
+      summary: Vagas encerradas e expiradas
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /tv:
+    get:
+      x-rota: tv
+      operationId: getTv
+      tags: [Público]
+      summary: Modo TV (carrossel para telas do câmpus)
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /empresas:
+    get:
+      x-rota: empresas
+      operationId: getEmpresas
+      tags: [Público]
+      summary: Empresas parceiras
+      description: Trilhos (recentes, mais frequentes, com vagas abertas) e lista paginada de 12. Registra visita `empresas`.
+      parameters: [ { $ref: '#/components/parameters/Pg' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /empresa/{id}:
+    get:
+      x-rota: empresa
+      operationId: getEmpresa
+      tags: [Público]
+      summary: Página pública de uma empresa parceira
+      description: Só empresas aprovadas. Registra visita `empresa`.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '404': { description: "Empresa inexistente ou não aprovada (pendente, bloqueada, encerrada...)." }
+  /externo/{id}:
+    get:
+      x-rota: externo
+      operationId: getExterno
+      tags: [Público]
+      summary: Aviso de saída para o site/LinkedIn da empresa
+      description: Mostra a página "Saindo do sistema" com o link principal da empresa e registra visita `saida`.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { description: "Empresa sem link → `/empresa/{id}`; empresa inexistente → `/empresas`.", headers: { Location: { $ref: '#/components/headers/Location' } } }
+  /sobre:
+    get:
+      x-rota: sobre
+      operationId: getSobre
+      tags: [Público]
+      summary: Sobre e créditos (equipe, demandante, projeto de extensão)
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+
+  # ------------------------------------------------------------------ Autenticação
+  /empresa/login:
+    get:
+      x-rota: empresa-login
+      operationId: getEmpresaLogin
+      tags: [Autenticação]
+      summary: Tela de login da empresa
+      description: Já logado como empresa → 302 `/painel`. Abre a janela de senha com `?esqueci=1` ou `?redefinir=<token>` (link do e-mail).
+      parameters:
+        - $ref: '#/components/parameters/Next'
+        - { name: esqueci, in: query, schema: { type: string, enum: ['1'] }, description: "Abre o passo \"esqueci a senha\"." }
+        - { name: redefinir, in: query, schema: { type: string, pattern: '^[a-f0-9]{40}$' }, description: "Token do e-mail de redefinição ou de primeiro acesso. Vencido/usado → mensagem e passo 1." }
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { $ref: '#/components/responses/Redirect' }
+    post:
+      x-rota: empresa-login
+      operationId: postEmpresaLogin
+      tags: [Autenticação]
+      summary: Entrar como empresa (qualquer usuário da empresa)
+      description: |
+        Limite: 5 erros por e-mail+IP e 30 por IP em 15 min → "Muitas tentativas". Mensagem de erro é sempre
+        genérica ("E-mail ou senha incorretos."). Conta desativada ou empresa bloqueada → mensagem própria.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf, email, senha]
+              properties:
+                _csrf: { $ref: '#/components/schemas/Csrf' }
+                email: { type: string, format: email }
+                senha: { type: string, format: password, maxLength: 4096 }
+                next: { type: string, enum: [painel, vaga-cadastro, empresa-vagas, empresa-perfil] }
+      responses:
+        '302': { description: "Login certo → `next` (padrão `/painel`); senha provisória → `/painel/senha`.", headers: { Location: { $ref: '#/components/headers/Location' }, Set-Cookie: { $ref: '#/components/headers/SetCookie' } } }
+        '200': { description: "Login recusado (mensagem na tela)." }
+        '419': { $ref: '#/components/responses/Csrf' }
+  /admin/login:
+    get:
+      x-rota: admin-login
+      operationId: getAdminLogin
+      tags: [Autenticação]
+      summary: Tela de login da Coordenação
+      parameters:
+        - { name: email, in: query, schema: { type: string, format: email }, description: "Pré-preenche o e-mail." }
+        - { name: esqueci, in: query, schema: { type: string, enum: ['1'] } }
+        - { name: redefinir, in: query, schema: { type: string, pattern: '^[a-f0-9]{40}$' } }
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { description: "Já logado como admin → `/admin`." }
+    post:
+      x-rota: admin-login
+      operationId: postAdminLogin
+      tags: [Autenticação]
+      summary: Entrar como administrador
+      description: Mesmas regras de limite de tentativas do login da empresa.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf, email, senha]
+              properties:
+                _csrf: { $ref: '#/components/schemas/Csrf' }
+                email: { type: string, format: email }
+                senha: { type: string, format: password }
+      responses:
+        '302': { description: "→ `/admin` (ou `/admin/senha` se a senha for provisória).", headers: { Location: { $ref: '#/components/headers/Location' } } }
+        '200': { description: "Login recusado." }
+        '419': { $ref: '#/components/responses/Csrf' }
+  /sair:
+    get:
+      x-rota: sair
+      operationId: getSair
+      tags: [Autenticação]
+      summary: Não sai (GET não altera estado)
+      responses:
+        '302': { description: "Sempre → `/`." }
+    post:
+      x-rota: sair
+      operationId: postSair
+      tags: [Autenticação]
+      summary: Sair da conta
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf, perfil]
+              properties:
+                _csrf: { $ref: '#/components/schemas/Csrf' }
+                perfil: { type: string, enum: [empresa, admin] }
+      responses:
+        '302': { description: "Empresa → `/`; admin → `/admin/login`." }
+        '419': { $ref: '#/components/responses/Csrf' }
+  /senha/esqueci:
+    post:
+      x-rota: senha-esqueci
+      operationId: postSenhaEsqueci
+      tags: [Autenticação]
+      summary: Pedir link e código de redefinição de senha
+      description: Resposta igual exista ou não o e-mail (não revela cadastro). Envia link (token de 40 hex) e código de 6 dígitos, válidos por 30 min, uso único; no máximo 5 pedidos por hora por conta. GET → 302 para o login.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf, perfil, email]
+              properties:
+                _csrf: { $ref: '#/components/schemas/Csrf' }
+                perfil: { type: string, enum: [empresa, admin] }
+                email: { type: string, format: email }
+      responses:
+        '302': { description: "Volta ao login do perfil com o passo 2 (digitar código) aberto." }
+        '419': { $ref: '#/components/responses/Csrf' }
+  /senha/redefinir:
+    post:
+      x-rota: senha-redefinir
+      operationId: postSenhaRedefinir
+      tags: [Autenticação]
+      summary: Criar nova senha com o link (token) ou com e-mail + código
+      description: Código errado 5 vezes invalida o pedido. Depois de redefinir, as sessões abertas da conta caem e um e-mail "Sua senha foi alterada" é enviado.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf, perfil, nova, confirma]
+              properties:
+                _csrf: { $ref: '#/components/schemas/Csrf' }
+                perfil: { type: string, enum: [empresa, admin] }
+                token: { type: string, description: "Do link do e-mail. Se vier, e-mail e código são ignorados." }
+                email: { type: string, format: email }
+                codigo: { type: string, pattern: '^\d{6}$' }
+                nova: { $ref: '#/components/schemas/SenhaForte' }
+                confirma: { type: string, format: password }
+      responses:
+        '302': { description: "Sempre volta ao login do perfil; sucesso com \"Senha alterada\", erro com a janela aberta e a mensagem." }
+        '419': { $ref: '#/components/responses/Csrf' }
+
+  # ------------------------------------------------------------------ Cadastro de empresa
+  /empresa/cadastro:
+    get:
+      x-rota: empresa-cadastro
+      operationId: getEmpresaCadastro
+      tags: [Cadastro de empresa]
+      summary: Formulário de cadastro (5 etapas)
+      description: Logado como admin → 404. Já logado como empresa → 302 `/painel`.
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { $ref: '#/components/responses/Redirect' }
+    post:
+      x-rota: empresa-cadastro
+      operationId: postEmpresaCadastro
+      tags: [Cadastro de empresa]
+      summary: Cadastrar empresa parceira
+      description: Cria a empresa como `pendente` e o usuário principal, avisa a Coordenação e a empresa por e-mail e já abre a sessão da empresa.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/CadastroEmpresa' }
+            encoding:
+              logo: { contentType: 'image/jpeg, image/png' }
+              banner: { contentType: 'image/jpeg, image/png' }
+              termo: { contentType: 'application/pdf, image/jpeg, image/png' }
+      responses:
+        '302': { description: "Sucesso → `/empresa/concluido`." }
+        '200': { $ref: '#/components/responses/FormErro' }
+        '419': { $ref: '#/components/responses/Csrf' }
+  /empresa/concluido:
+    get:
+      x-rota: empresa-concluido
+      operationId: getEmpresaConcluido
+      tags: [Cadastro de empresa]
+      summary: Confirmação logo após o cadastro (uma vez)
+      security: [ { sessaoEmpresa: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { description: "Fora do fluxo de cadastro → `/painel`." }
+
+  # ------------------------------------------------------------------ Área da empresa
+  /painel:
+    get:
+      x-rota: painel
+      operationId: getPainel
+      tags: [Área da empresa]
+      summary: Visão geral da empresa
+      description: Contagens, vagas recentes, vagas perto do prazo, aviso de aprovação e (gestor/principal) resumo de visitas da semana.
+      security: [ { sessaoEmpresa: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { $ref: '#/components/responses/LoginEmpresa' }
+  /painel/vagas:
+    get:
+      x-rota: empresa-vagas
+      operationId: getEmpresaVagas
+      tags: [Área da empresa]
+      summary: Minhas vagas
+      security: [ { sessaoEmpresa: [] } ]
+      parameters:
+        - { name: aba, in: query, schema: { type: string, enum: [todas, destaque, aguardando, agendada, publicada, expirada, encerrada, rejeitada], default: todas } }
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Pg'
+        - $ref: '#/components/parameters/Vista'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { $ref: '#/components/responses/LoginEmpresa' }
+  /painel/vagas/nova:
+    get:
+      x-rota: vaga-cadastro
+      operationId: getVagaCadastro
+      tags: [Área da empresa]
+      summary: Formulário de nova vaga
+      description: Empresa não aprovada → 302 `/painel`; sem convênio assinado → 302 `/painel/convenio`.
+      security: [ { sessaoEmpresa: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { $ref: '#/components/responses/Redirect' }
+    post:
+      x-rota: vaga-cadastro
+      operationId: postVagaCadastro
+      tags: [Área da empresa]
+      summary: Enviar vaga para análise
+      description: Cria a vaga em `aguardando_aprovacao`, avisa a Coordenação e a empresa por e-mail.
+      security: [ { sessaoEmpresa: [] } ]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/Vaga' }
+      responses:
+        '302': { description: "Sucesso → `/painel/vagas/{id}` da vaga nova." }
+        '200': { $ref: '#/components/responses/FormErro' }
+        '419': { $ref: '#/components/responses/Csrf' }
+  /painel/vagas/{id}:
+    get:
+      x-rota: empresa-vaga
+      operationId: getEmpresaVaga
+      tags: [Área da empresa]
+      summary: Detalhe de uma vaga da empresa (com histórico)
+      security: [ { sessaoEmpresa: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+  /painel/vagas/{id}/editar:
+    get:
+      x-rota: vaga-editar
+      operationId: getVagaEditar
+      tags: [Área da empresa]
+      summary: Formulário de edição
+      description: Vaga encerrada não pode ser editada (302 `/painel/vagas`).
+      security: [ { sessaoEmpresa: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { $ref: '#/components/responses/Redirect' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    post:
+      x-rota: vaga-editar
+      operationId: postVagaEditar
+      tags: [Área da empresa]
+      summary: Salvar edição da vaga
+      description: Se mudar campos relevantes de uma vaga aprovada, ela volta para análise e sai do ar (e-mail à Coordenação e à empresa).
+      security: [ { sessaoEmpresa: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/Vaga' }
+      responses:
+        '302': { description: "→ `/painel/vagas/{id}`." }
+        '200': { $ref: '#/components/responses/FormErro' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '419': { $ref: '#/components/responses/Csrf' }
+  /painel/vagas/{id}/encerrar:
+    get:
+      x-rota: vaga-encerrar
+      operationId: getVagaEncerrar
+      tags: [Área da empresa]
+      summary: Não encerra (GET não altera estado)
+      security: [ { sessaoEmpresa: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '302': { description: "→ `/painel/vagas`." }
+    post:
+      x-rota: vaga-encerrar
+      operationId: postVagaEncerrar
+      tags: [Área da empresa]
+      summary: Encerrar uma vaga aprovada
+      security: [ { sessaoEmpresa: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf]
+              properties:
+                _csrf: { $ref: '#/components/schemas/Csrf' }
+                id: { type: integer, description: "Opcional; se ausente usa o id do caminho." }
+      responses:
+        '302': { description: "→ `/painel/vagas` com \"Vaga encerrada\" ou \"Só vagas aprovadas podem ser encerradas\"." }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '419': { $ref: '#/components/responses/Csrf' }
+  /painel/perfil:
+    get:
+      x-rota: empresa-perfil
+      operationId: getEmpresaPerfil
+      tags: [Área da empresa]
+      summary: Perfil da empresa
+      security: [ { sessaoEmpresa: [] } ]
+      parameters:
+        - { name: saved, in: query, schema: { type: string, enum: ['1'] }, description: "Mostra o aviso de salvo." }
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+    post:
+      x-rota: empresa-perfil
+      operationId: postEmpresaPerfil
+      tags: [Área da empresa]
+      summary: Atualizar perfil ou reenviar cadastro reprovado
+      security: [ { sessaoEmpresa: [] } ]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/PerfilEmpresa'
+                - type: object
+                  title: Reenviar cadastro para análise
+                  required: [_csrf, acao]
+                  properties:
+                    _csrf: { $ref: '#/components/schemas/Csrf' }
+                    acao: { type: string, const: reenviar }
+      responses:
+        '302': { description: "Perfil salvo → `/painel/perfil?saved=1`; reenviar → `/painel`." }
+        '200': { $ref: '#/components/responses/FormErro' }
+        '419': { $ref: '#/components/responses/Csrf' }
+  /painel/aviso-dispensar:
+    post:
+      x-rota: aviso-dispensar
+      operationId: postAvisoDispensar
+      tags: [Área da empresa]
+      summary: Dispensar o aviso de "cadastro aprovado"
+      security: [ { sessaoEmpresa: [] } ]
+      requestBody: { $ref: '#/components/requestBodies/SoCsrf' }
+      responses:
+        '302': { description: "→ `/painel`." }
+        '419': { $ref: '#/components/responses/Csrf' }
+  /painel/usuarios:
+    get:
+      x-rota: empresa-usuarios
+      operationId: getEmpresaUsuarios
+      tags: [Área da empresa]
+      summary: Pessoas com acesso à empresa
+      description: Só principal e gestor. Recrutador (membro) → 404.
+      security: [ { sessaoEmpresa: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Pg' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    post:
+      x-rota: empresa-usuarios
+      operationId: postEmpresaUsuarios
+      tags: [Área da empresa]
+      summary: Adicionar, mudar cargo, desativar, reativar ou remover usuário
+      description: |
+        `criar` gera senha provisória e link de primeiro acesso válido por 72 h (enviados só ao e-mail da pessoa) e avisa a Coordenação.
+        Demais ações avisam a pessoa por e-mail. Usuário de outra empresa → 404. Gestor não mexe no principal.
+      security: [ { sessaoEmpresa: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              oneOf:
+                - title: Adicionar pessoa
+                  type: object
+                  required: [_csrf, acao, nome, email, papel]
+                  properties:
+                    _csrf: { $ref: '#/components/schemas/Csrf' }
+                    acao: { const: criar }
+                    nome: { type: string, minLength: 3, maxLength: 100 }
+                    email: { type: string, format: email }
+                    papel: { type: string, enum: [membro, gestor] }
+                - title: Mudar cargo
+                  type: object
+                  required: [_csrf, acao, id, papel]
+                  properties:
+                    _csrf: { $ref: '#/components/schemas/Csrf' }
+                    acao: { const: papel }
+                    id: { type: integer }
+                    papel: { type: string, enum: [membro, gestor] }
+                    pg: { type: integer, minimum: 1 }
+                - title: Desativar, reativar ou remover
+                  type: object
+                  required: [_csrf, acao, id]
+                  properties:
+                    _csrf: { $ref: '#/components/schemas/Csrf' }
+                    acao: { type: string, enum: [desativar, ativar, excluir] }
+                    id: { type: integer }
+                    pg: { type: integer, minimum: 1 }
+      responses:
+        '302': { description: "→ `/painel/usuarios` com mensagem; se o e-mail falhar, aviso vermelho \"o e-mail NÃO foi enviado\"." }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '419': { $ref: '#/components/responses/Csrf' }
+  /painel/senha:
+    get:
+      x-rota: empresa-senha
+      operationId: getEmpresaSenha
+      tags: [Área da empresa]
+      summary: Criar a própria senha (obrigatório no primeiro acesso)
+      security: [ { sessaoEmpresa: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+    post:
+      x-rota: empresa-senha
+      operationId: postEmpresaSenha
+      tags: [Área da empresa]
+      summary: Trocar a senha do usuário logado
+      description: Mantém esta sessão e derruba as outras sessões da mesma conta.
+      security: [ { sessaoEmpresa: [] } ]
+      requestBody: { $ref: '#/components/requestBodies/TrocaSenha' }
+      responses:
+        '302': { description: "→ `/painel`." }
+        '200': { description: "Erro (senha atual errada, fraca, igual à atual ou confirmação diferente)." }
+        '419': { $ref: '#/components/responses/Csrf' }
+  /painel/desempenho:
+    get:
+      x-rota: empresa-desempenho
+      operationId: getEmpresaDesempenho
+      tags: [Área da empresa]
+      summary: Visitas da empresa e das vagas
+      description: Só principal e gestor (Recrutador → 404).
+      security: [ { sessaoEmpresa: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Periodo' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+  /painel/encerrar-parceria:
+    get:
+      x-rota: empresa-encerrar
+      operationId: getEmpresaEncerrar
+      tags: [Área da empresa]
+      summary: Tela de encerramento de parceria (LGPD)
+      description: Só o usuário principal (gestor/Recrutador → 404).
+      security: [ { sessaoEmpresa: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    post:
+      x-rota: empresa-encerrar
+      operationId: postEmpresaEncerrar
+      tags: [Área da empresa]
+      summary: Encerrar a parceria e apagar os dados (irreversível)
+      description: |
+        Tira as vagas do ar, apaga contatos, usuários, arquivos e o CNPJ (fica livre), anonimiza registros de acesso
+        e e-mails, guarda só o registro mínimo para o histórico, encerra a sessão e avisa empresa e Coordenação.
+      security: [ { sessaoEmpresa: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf, cnpj, senha, confirmo]
+              properties:
+                _csrf: { $ref: '#/components/schemas/Csrf' }
+                cnpj: { type: string, description: "CNPJ da própria empresa (com ou sem máscara)." }
+                senha: { type: string, format: password, description: "Senha do usuário principal." }
+                confirmo: { type: string, enum: ['1'] }
+      responses:
+        '302': { description: "Encerrada → `/`." }
+        '200': { description: "Recusado: \"O CNPJ digitado não é o da empresa.\", \"Senha incorreta.\" ou falta a confirmação." }
+        '419': { $ref: '#/components/responses/Csrf' }
+  /painel/convenio:
+    get:
+      x-rota: empresa-convenio
+      operationId: getEmpresaConvenio
+      tags: [Área da empresa]
+      summary: Situação do convênio
+      security: [ { sessaoEmpresa: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /painel/convenio/arquivo:
+    get:
+      x-rota: empresa-convenio-arquivo
+      operationId: getEmpresaConvenioArquivo
+      tags: [Arquivos]
+      summary: Baixar o convênio (via final assinada) ou o termo que a empresa enviou
+      security: [ { sessaoEmpresa: [] } ]
+      parameters:
+        - { name: via, in: query, schema: { type: string, enum: [final, empresa], default: final } }
+      responses:
+        '200': { $ref: '#/components/responses/Arquivo' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  # ------------------------------------------------------------------ Coordenação
+  /admin:
+    get:
+      x-rota: admin
+      operationId: getAdmin
+      tags: [Coordenação]
+      summary: Painel da Coordenação
+      security: [ { sessaoAdmin: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Periodo' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { $ref: '#/components/responses/LoginAdmin' }
+  /admin/vagas:
+    get:
+      x-rota: admin-vagas
+      operationId: getAdminVagas
+      tags: [Coordenação]
+      summary: Todas as vagas
+      security: [ { sessaoAdmin: [] } ]
+      parameters:
+        - { name: aba, in: query, schema: { type: string, enum: [todas, destaque, aguardando, agendada, publicada, expirada, encerrada, rejeitada], default: todas } }
+        - { name: tipo, in: query, schema: { $ref: '#/components/schemas/TipoVaga' } }
+        - { name: ord, in: query, schema: { type: string, default: recentes } }
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Pg'
+        - $ref: '#/components/parameters/Vista'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /admin/vagas/{id}:
+    get:
+      x-rota: admin-vaga
+      operationId: getAdminVaga
+      tags: [Coordenação]
+      summary: Detalhe da vaga (histórico e desempenho)
+      security: [ { sessaoAdmin: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+  /admin/empresas:
+    get:
+      x-rota: admin-empresas
+      operationId: getAdminEmpresas
+      tags: [Coordenação]
+      summary: Empresas (abas por situação)
+      security: [ { sessaoAdmin: [] } ]
+      parameters:
+        - { name: aba, in: query, schema: { type: string }, description: "Uma das abas de `Company::abasAdmin()` (ex.: pendentes, aprovadas, bloqueadas, encerradas, todas). Padrão: pendentes se houver, senão todas." }
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Pg'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /admin/empresas/{id}:
+    get:
+      x-rota: admin-empresa
+      operationId: getAdminEmpresa
+      tags: [Coordenação]
+      summary: Detalhe da empresa (convênio, usuários, vagas, histórico, desempenho)
+      security: [ { sessaoAdmin: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+  /admin/empresas/{id}/convenio:
+    get:
+      x-rota: admin-convenio
+      operationId: getAdminConvenio
+      tags: [Arquivos]
+      summary: Baixar o convênio assinado por todas as partes
+      security: [ { sessaoAdmin: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Arquivo' }
+        '404': { description: "Empresa inexistente/encerrada ou sem convênio." }
+    post:
+      x-rota: admin-convenio
+      operationId: postAdminConvenio
+      tags: [Coordenação]
+      summary: Anexar ou substituir a via final do convênio (PDF)
+      description: Libera o botão Aprovar. Se a empresa já estava aprovada, avisa a empresa por e-mail.
+      security: [ { sessaoAdmin: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [_csrf, convenio]
+              properties:
+                _csrf: { $ref: '#/components/schemas/Csrf' }
+                convenio: { type: string, format: binary, description: "Somente PDF (conferido pelo conteúdo), até UPLOAD_MAX_MB." }
+            encoding:
+              convenio: { contentType: application/pdf }
+      responses:
+        '302': { description: "→ `/admin/empresas/{id}` com \"Convênio anexado\" ou o erro (ex.: \"Formato não permitido. Envie PDF.\")." }
+        '404': { description: "Empresa inexistente ou encerrada." }
+        '419': { $ref: '#/components/responses/Csrf' }
+  /admin/termo/{id}:
+    get:
+      x-rota: admin-termo
+      operationId: getAdminTermo
+      tags: [Arquivos]
+      summary: Ver o termo de cooperação enviado no cadastro
+      security: [ { sessaoAdmin: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Arquivo' }
+        '404': { description: "Empresa sem termo (ou dados apagados no encerramento)." }
+  /admin/aprovacoes:
+    get:
+      x-rota: admin-aprovacoes
+      operationId: getAdminAprovacoes
+      tags: [Coordenação]
+      summary: Empresas e vagas aguardando análise
+      security: [ { sessaoAdmin: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /admin/notificacao/{id}:
+    get:
+      x-rota: admin-notificacao
+      operationId: getAdminNotificacao
+      tags: [Coordenação]
+      summary: Abrir uma notificação (marca como lida e leva ao item)
+      security: [ { sessaoAdmin: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '302': { description: "→ página da vaga/empresa; notificação inexistente → `/admin`; item apagado → `/admin/aprovacoes`." }
+  /admin/senha:
+    get:
+      x-rota: admin-senha
+      operationId: getAdminSenha
+      tags: [Coordenação]
+      summary: Criar a própria senha (obrigatório no primeiro acesso)
+      security: [ { sessaoAdmin: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+    post:
+      x-rota: admin-senha
+      operationId: postAdminSenha
+      tags: [Coordenação]
+      summary: Trocar a senha do administrador logado
+      security: [ { sessaoAdmin: [] } ]
+      requestBody: { $ref: '#/components/requestBodies/TrocaSenha' }
+      responses:
+        '302': { description: "→ `/admin`." }
+        '200': { description: "Erro de validação." }
+        '419': { $ref: '#/components/responses/Csrf' }
+  /admin/atividade:
+    get:
+      x-rota: admin-atividade
+      operationId: getAdminAtividade
+      tags: [Coordenação]
+      summary: Histórico de atividades (30 por página)
+      security: [ { sessaoAdmin: [] } ]
+      parameters:
+        - { name: filtro, in: query, schema: { type: string, enum: [tudo, semana, mes, ano, dia], default: tudo } }
+        - { name: desde, in: query, schema: { type: string, format: date }, description: "Usado com `filtro=dia`; data até hoje." }
+        - $ref: '#/components/parameters/Pg'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /admin/usuarios:
+    get:
+      x-rota: admin-usuarios
+      operationId: getAdminUsuarios
+      tags: [Coordenação]
+      summary: Administradores
+      security: [ { sessaoAdmin: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Pg' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /admin/desempenho:
+    get:
+      x-rota: admin-desempenho
+      operationId: getAdminDesempenho
+      tags: [Coordenação]
+      summary: Visitas do portal, ranking de vagas e empresas
+      security: [ { sessaoAdmin: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Periodo' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /admin/relatorios:
+    get:
+      x-rota: admin-relatorios
+      operationId: getAdminRelatorios
+      tags: [Coordenação]
+      summary: Relatórios e exportações
+      security: [ { sessaoAdmin: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /admin/exportar:
+    get:
+      x-rota: admin-exportar
+      operationId: getAdminExportar
+      tags: [Arquivos]
+      summary: Exportar CSV (vagas, empresas ou usuários das empresas)
+      description: CSV com `;`, UTF-8 com BOM (abre direto no Excel). Células que começam com `= + - @` recebem `'` (proteção contra fórmula).
+      security: [ { sessaoAdmin: [] } ]
+      parameters:
+        - { name: tipo, in: query, schema: { type: string, enum: [vagas, empresas, usuarios], default: vagas } }
+        - { name: periodo, in: query, schema: { type: string, enum: [tudo, '30', '90', '365'], default: tudo } }
+      responses:
+        '200':
+          description: Arquivo CSV
+          headers:
+            Content-Disposition: { schema: { type: string, example: 'attachment; filename="vagas-20261203.csv"' } }
+          content:
+            text/csv: { schema: { type: string } }
+  /admin/acao:
+    get:
+      x-rota: admin-acao
+      operationId: getAdminAcao
+      tags: [Coordenação]
+      summary: Não executa ação (GET não altera estado)
+      security: [ { sessaoAdmin: [] } ]
+      responses:
+        '302': { description: "→ `/admin`." }
+    post:
+      x-rota: admin-acao
+      operationId: postAdminAcao
+      tags: [Coordenação]
+      summary: Ações da Coordenação (empresas, vagas, usuários de empresa, administradores, notificações)
+      description: |
+        Uma única rota para todas as ações, escolhidas por `tipo` + `acao`. Depois volta para `ret` (lista fixa de
+        páginas permitidas, sem redirecionamento aberto). Toda mudança de estado vai para o histórico e avisa
+        por e-mail; se o e-mail falhar, aparece "A ação foi feita, mas o e-mail NÃO foi enviado".
+
+        | tipo | acao | regras |
+        |---|---|---|
+        | empresa | aprovar | exige convênio anexado |
+        | empresa | reprovar, bloquear | `motivo` com 5+ caracteres (vai para a empresa) |
+        | empresa | desbloquear | volta para aprovada, sem e-mail |
+        | vaga | aprovar | empresa aprovada e com convênio |
+        | vaga | rejeitar | `motivo` com 5+ caracteres |
+        | vaga | encerrar, destaque | destaque alterna liga/desliga |
+        | membro | desativar, ativar, excluir | `motivo` opcional (vai no e-mail) |
+        | admin | criar (`nome`, `email`, `papel`), promover, rebaixar, ativar, desativar, excluir | só admin principal; não age sobre a própria conta; mantém ao menos 1 admin ativo |
+        | notificacoes | (qualquer) | marca todas como lidas |
+
+        Transições de estado inválidas (ex.: aprovar vaga já encerrada) são recusadas com mensagem.
+      security: [ { sessaoAdmin: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: '#/components/schemas/AcaoAdmin' }
+      responses:
+        '302': { description: "→ `ret` (+ `ret_id`) ou `/admin`, com mensagem de sucesso ou erro.", headers: { Location: { $ref: '#/components/headers/Location' } } }
+        '419': { $ref: '#/components/responses/Csrf' }
+
+components:
+  securitySchemes:
+    sessaoEmpresa:
+      type: apiKey
+      in: cookie
+      name: vagas_sid
+      description: Sessão PHP de um usuário de empresa (criada por POST /empresa/login ou pelo cadastro).
+    sessaoAdmin:
+      type: apiKey
+      in: cookie
+      name: vagas_sid
+      description: Sessão PHP de um administrador (criada por POST /admin/login).
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+      description: Id numérico. Caminho com id não numérico não casa com nenhuma rota (404).
+    Pg:
+      name: pg
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+      description: Página. Valores fora do intervalo são ajustados (nunca dão erro).
+    Q:
+      name: q
+      in: query
+      schema: { type: string }
+      description: "Busca por texto. Nas listas de vagas: título, empresa, código (VG-AAAA-NNNN) e área."
+    Vista:
+      name: vista
+      in: query
+      schema: { type: string, enum: [cards, lista], default: cards }
+    Periodo:
+      name: periodo
+      in: query
+      schema: { type: string, enum: [semana, mes, ano], default: semana }
+    Next:
+      name: next
+      in: query
+      schema: { type: string, enum: [painel, vaga-cadastro, empresa-vagas, empresa-perfil] }
+      description: Para onde ir depois do login (lista fechada — evita redirecionamento aberto).
+
+  headers:
+    Location:
+      schema: { type: string }
+      description: Destino do redirecionamento (sempre dentro do próprio site).
+    SetCookie:
+      schema: { type: string, example: 'vagas_sid=...; path=/; secure; HttpOnly; SameSite=Lax' }
+
+  requestBodies:
+    SoCsrf:
+      required: true
+      content:
+        application/x-www-form-urlencoded:
+          schema:
+            type: object
+            required: [_csrf]
+            properties:
+              _csrf: { $ref: '#/components/schemas/Csrf' }
+    TrocaSenha:
+      required: true
+      content:
+        application/x-www-form-urlencoded:
+          schema:
+            type: object
+            required: [_csrf, atual, nova, confirma]
+            properties:
+              _csrf: { $ref: '#/components/schemas/Csrf' }
+              atual: { type: string, format: password, description: "Senha atual (ou a provisória recebida por e-mail)." }
+              nova: { $ref: '#/components/schemas/SenhaForte' }
+              confirma: { type: string, format: password }
+
+  responses:
+    Html:
+      description: Página HTML.
+      content:
+        text/html: { schema: { type: string } }
+    Redirect:
+      description: Redirecionamento (Post/Redirect/Get).
+      headers:
+        Location: { $ref: '#/components/headers/Location' }
+    LoginEmpresa:
+      description: "Sem sessão de empresa → `/empresa/login?next=...`; senha provisória → `/painel/senha`."
+      headers:
+        Location: { $ref: '#/components/headers/Location' }
+    LoginAdmin:
+      description: "Sem sessão de admin → `/admin/login`; senha provisória → `/admin/senha`."
+      headers:
+        Location: { $ref: '#/components/headers/Location' }
+    FormErro:
+      description: Validação recusada. O formulário volta com os erros por campo e os dados preenchidos (exceto senhas e arquivos). Arquivos enviados junto são apagados.
+      content:
+        text/html: { schema: { type: string } }
+    Csrf:
+      description: Token CSRF ausente ou inválido ("Sessão expirada. Volte, recarregue a página e tente novamente.").
+      content:
+        text/plain: { schema: { type: string } }
+    NaoEncontrado:
+      description: Não existe, é de outra empresa, ou o cargo do usuário não permite. A resposta é a mesma nos três casos.
+      content:
+        text/html: { schema: { type: string } }
+    Arquivo:
+      description: "Arquivo privado (PDF ou imagem), `Content-Disposition: inline`, `Cache-Control: private, no-store`."
+      content:
+        application/pdf: { schema: { type: string, format: binary } }
+        image/png: { schema: { type: string, format: binary } }
+        image/jpeg: { schema: { type: string, format: binary } }
+
+  schemas:
+    Csrf:
+      type: string
+      description: Token CSRF da sessão (campo oculto `_csrf` presente em todo formulário).
+    SenhaForte:
+      type: string
+      format: password
+      minLength: 8
+      description: 8+ caracteres com pelo menos uma letra e um número.
+      pattern: '^(?=.*[A-Za-z])(?=.*\d).{8,}$'
+    TipoVaga:
+      type: string
+      enum: [Estágio, Trainee, Jovem Aprendiz, Jovem Profissional]
+    Modalidade:
+      type: string
+      enum: [Presencial, Híbrido, Remoto]
+    Segmento:
+      type: string
+      enum: [Tecnologia da Informação, Indústria, Comércio, Serviços, Educação, Saúde, Logística e Transporte, Financeiro, Marketing e Comunicação, Construção, Alimentação, Agronegócio, Outros]
+    Porte:
+      type: string
+      enum: [MEI, Microempresa, Pequena empresa, Média empresa, Grande empresa]
+    UF:
+      type: string
+      enum: [AC, AL, AP, AM, BA, CE, DF, ES, GO, MA, MT, MS, MG, PA, PB, PR, PE, PI, RJ, RN, RS, RO, RR, SC, SP, SE, TO]
+    DadosEmpresa:
+      type: object
+      description: Campos comuns a cadastro e perfil (CompanyForm::validate).
+      required: [razao_social, nome, descricao, segmento, porte, cep, logradouro, numero, bairro, cidade, uf, responsavel, cargo, telefone]
+      properties:
+        razao_social: { type: string, minLength: 3, maxLength: 150 }
+        nome: { type: string, minLength: 2, maxLength: 120, description: "Nome fantasia (aparece nas vagas)." }
+        descricao: { type: string, minLength: 30, maxLength: 600 }
+        segmento: { $ref: '#/components/schemas/Segmento' }
+        porte: { $ref: '#/components/schemas/Porte' }
+        site: { type: string, format: uri, description: "http(s); `javascript:` e similares são recusados." }
+        linkedin: { type: string, format: uri, description: "Precisa ser linkedin.com/company/..." }
+        link_principal: { type: string, enum: [site, linkedin], default: site }
+        cep: { type: string, description: "8 dígitos (máscara aceita)." }
+        logradouro: { type: string, minLength: 3, maxLength: 120 }
+        numero: { type: string, minLength: 1, maxLength: 10, description: "Número ou S/N." }
+        complemento: { type: string, maxLength: 60 }
+        bairro: { type: string, minLength: 2, maxLength: 60 }
+        cidade: { type: string, minLength: 2, maxLength: 60 }
+        uf: { $ref: '#/components/schemas/UF' }
+        responsavel: { type: string, minLength: 3, maxLength: 100 }
+        cargo: { type: string, minLength: 2, maxLength: 60 }
+        telefone: { type: string, description: "10 ou 11 dígitos." }
+        celular: { type: string, description: "Opcional; 10 ou 11 dígitos." }
+        email_contato: { type: string, format: email, description: "Opcional; e-mail público de contato." }
+        logo: { type: string, format: binary, description: "JPG/PNG até 2 MB." }
+        banner: { type: string, format: binary, description: "JPG/PNG 1200×400 até UPLOAD_MAX_MB." }
+    CadastroEmpresa:
+      allOf:
+        - $ref: '#/components/schemas/DadosEmpresa'
+        - type: object
+          required: [_csrf, cnpj, email, senha, senha2, termo, aceite_termos, aceite_privacidade]
+          properties:
+            _csrf: { $ref: '#/components/schemas/Csrf' }
+            cnpj: { type: string, description: "CNPJ numérico ou alfanumérico (IN RFB 2.229/2024), com dígitos verificadores válidos e ainda não cadastrado." }
+            email: { type: string, format: email, maxLength: 120, description: "Login do usuário principal; não pode existir em empresa, usuário de empresa ou admin." }
+            senha: { $ref: '#/components/schemas/SenhaForte' }
+            senha2: { type: string, format: password, description: "Igual a `senha`." }
+            termo: { type: string, format: binary, description: "Termo de cooperação assinado — PDF, JPG ou PNG. Obrigatório." }
+            aceite_termos: { type: string, enum: ['1'] }
+            aceite_privacidade: { type: string, enum: ['1'] }
+    PerfilEmpresa:
+      allOf:
+        - $ref: '#/components/schemas/DadosEmpresa'
+        - type: object
+          required: [_csrf]
+          properties:
+            _csrf: { $ref: '#/components/schemas/Csrf' }
+    Vaga:
+      type: object
+      description: Formulário de vaga (JobForm::validate).
+      required: [_csrf, titulo, tipo, modalidade, area, local, descricao, requisitos, carga_horas_dia, carga_turno, 'dias[]', data_publicacao, data_limite]
+      properties:
+        _csrf: { $ref: '#/components/schemas/Csrf' }
+        titulo: { type: string, minLength: 5, maxLength: 80 }
+        tipo: { $ref: '#/components/schemas/TipoVaga' }
+        modalidade: { $ref: '#/components/schemas/Modalidade' }
+        area: { type: string, description: "Uma das áreas cadastradas, ou `outra` com `area_outra`." }
+        area_outra: { type: string, description: "Nome de área nova quando `area=outra`." }
+        local: { type: string, minLength: 2, maxLength: 80 }
+        descricao: { type: string, minLength: 40, description: "As primeiras linhas viram o resumo do card." }
+        requisitos: { type: string, description: "Um por linha; ao menos um." }
+        requisitos_desejaveis: { type: string, description: "Um por linha." }
+        atividades: { type: string, description: "Uma por linha." }
+        beneficios: { type: string, description: "Um por linha." }
+        remuneracao_tipo: { type: string, enum: [valor, combinar, ocultar], default: valor }
+        bolsa: { type: string, example: '1.500,00', description: "Obrigatório com `remuneracao_tipo=valor`; 0,01 a 99.999,99." }
+        carga_horas_dia: { type: integer, minimum: 1, maximum: 12 }
+        carga_turno: { type: string, enum: [manha, tarde, noite, integral, flexivel] }
+        'dias[]':
+          type: array
+          minItems: 1
+          items: { type: string, enum: [seg, ter, qua, qui, sex, sab] }
+        data_publicacao: { type: string, format: date, description: "Hoje em diante (na edição pode manter a data já salva)." }
+        data_limite: { type: string, format: date, description: "Depois da publicação, no máximo 1 ano, e ainda não passada." }
+        link_plataforma: { type: string, enum: [gupy, linkedin, site, email, outro], description: "Obrigatório se houver `link_candidatura`." }
+        link_candidatura: { type: string, format: uri, description: "Gupy → gupy.io; LinkedIn → linkedin.com." }
+        link_site: { type: string, format: uri }
+        link_linkedin: { type: string, format: uri }
+        contato: { type: string, format: email, description: "Obrigatório se não houver `link_candidatura`." }
+        banner: { type: string, format: binary, description: "Imagem do card, JPG/PNG 900×400 até UPLOAD_MAX_MB." }
+    AcaoAdmin:
+      type: object
+      required: [_csrf, tipo]
+      properties:
+        _csrf: { $ref: '#/components/schemas/Csrf' }
+        tipo: { type: string, enum: [empresa, vaga, membro, admin, notificacoes] }
+        acao:
+          type: string
+          enum: [aprovar, reprovar, bloquear, desbloquear, rejeitar, encerrar, destaque, desativar, ativar, excluir, criar, promover, rebaixar]
+        id: { type: integer, description: "Id do item (empresa, vaga, usuário de empresa ou admin)." }
+        motivo: { type: string, description: "Obrigatório (5+) em reprovar/bloquear empresa e rejeitar vaga." }
+        nome: { type: string, minLength: 3, description: "Só em tipo=admin, acao=criar." }
+        email: { type: string, format: email, description: "Só em tipo=admin, acao=criar; único entre admins e empresas." }
+        papel: { type: string, enum: [admin, raiz], description: "Só em tipo=admin, acao=criar." }
+        ret: { type: string, enum: [admin, admin-vagas, admin-vaga, admin-empresas, admin-empresa, admin-aprovacoes, admin-usuarios, admin-atividade], default: admin }
+        ret_id: { type: integer }
