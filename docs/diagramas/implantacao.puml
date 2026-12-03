@@ -4,7 +4,7 @@ title ESTAGIA+ — Implantação
 node "Computador do desenvolvedor" as Dev {
   artifact "branch feature/* ou fix/*" as Feat
   node "Docker (testes)" {
-    component "php:8.4-cli\nPHPUnit + PHPStan" as TPhp
+    component "php:8.3-cli\nPHPUnit + PHPStan" as TPhp
     database "mysql:8.0\n(estagia_test, em memória)" as TDb
   }
 }
@@ -17,8 +17,8 @@ cloud "GitHub\nP-Hwe/internship-portal" as GH {
 }
 
 node "Hospedagem cPanel" as CP {
-  component "Git™ Version Control\n(clone de main)" as GitCP
-  node "Apache + PHP 8.4" as Apache {
+  component "Git™ Version Control\n(clone de main em\npublic_html/vagas)" as GitCP
+  node "Apache + PHP 8.3" as Apache {
     artifact ".htaccess" as Ht
     component "index.php + app/ +\nControllers/ + Models/ + Views/" as App
   }
@@ -47,6 +47,6 @@ App --> Up
 App --> Env
 App --> SMTP
 Cron --> App
-Users --> Ht : HTTPS\nestagiamais.simplifica.gru.br
+Users --> Ht : HTTPS\nvagas.extensaoifsp.gru.br
 Ht --> App
 @enduml
