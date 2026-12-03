@@ -13,7 +13,7 @@ Revisão completa de código, segurança, testes e documentação.
 |---|---|---|---|
 | 1 | `?busca[]=x` (ou qualquer parâmetro como lista) derrubava páginas com erro 500 | Qualquer pessoa derrubava telas públicas e painéis | `index.php` descarta parâmetros que não são texto |
 | 2 | Busca do mural diferenciava acentos ("estagio" não achava "Estágio") | Estudantes não achavam vagas | `texto_busca()` ignora acento e maiúsculas |
-| 3 | CSV exportado gerava aviso de depreciação do PHP 8.4 | Planilha podia vir com lixo | `fputcsv` com parâmetro de escape explícito |
+| 3 | Exportação CSV gerava aviso de depreciação no PHP 8.4 | Planilha viria com lixo ao atualizar o PHP | `fputcsv` com parâmetro de escape explícito |
 | 4 | `database/seed.php`, `demo.php`, `migrate.php`, `gerar_sql.php` e `schema.php` rodavam se abertos pela web num servidor sem `.htaccess` | Criar admin / apagar dados pela URL | Só rodam pelo terminal (`PHP_SAPI`) |
 | 5 | Trocar/redefinir senha não derrubava outras sessões | Quem já estava logado (ou um invasor) continuava dentro | Sessão guarda marca da senha; muda a senha, as outras caem |
 | 6 | `login_tentativas` nunca era limpa | Tabela crescia para sempre | Cron apaga registros com mais de 1 dia |
@@ -52,3 +52,8 @@ limite de login, CNPJ mantido após encerrar parceria) — a suíte pegou os 6. 
 - Commits antigos têm linhas `Co-Authored-By` de ferramenta de IA. Reescrever o histórico exigiria
   `push --force` em todas as branches; não foi feito.
 - Branches locais antigas e um `stash` chamado `pre-sync` foram mantidos.
+
+## Versão do PHP
+
+A produção (cPanel, domínio `vagas.extensaoifsp.gru.br`) roda **PHP 8.3** (herdado do servidor), e o cron usa `ea-php83`.
+Testes, CI e PHPStan foram fixados em 8.3 (PHPUnit 12, `config.platform.php = 8.3.0` no Composer) para testar exatamente o que roda em produção.
