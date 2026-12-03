@@ -1,0 +1,52 @@
+@startuml implantacao
+title ESTAGIA+ — Implantação
+
+node "Computador do desenvolvedor" as Dev {
+  artifact "branch feature/* ou fix/*" as Feat
+  node "Docker (testes)" {
+    component "php:8.4-cli\nPHPUnit + PHPStan" as TPhp
+    database "mysql:8.0\n(estagia_test, em memória)" as TDb
+  }
+}
+
+cloud "GitHub\nP-Hwe/internship-portal" as GH {
+  artifact "develop" as D
+  artifact "hml" as H
+  artifact "main" as M
+  component "GitHub Actions\n(PHPStan + PHPUnit + MySQL)" as CI
+}
+
+node "Hospedagem cPanel" as CP {
+  component "Git™ Version Control\n(clone de main)" as GitCP
+  node "Apache + PHP 8.4" as Apache {
+    artifact ".htaccess" as Ht
+    component "index.php + app/ +\nControllers/ + Models/ + Views/" as App
+  }
+  database "MySQL (produção)" as Prod
+  folder "storage/ (termos, convênios,\nmail, erro.log) — fora do Git" as St
+  folder "public/uploads/ — fora do Git" as Up
+  file ".env — fora do Git" as Env
+  component "Cron Jobs\ncron/rotina.php (diário)" as Cron
+}
+
+cloud "Servidor SMTP" as SMTP
+actor "Estudantes, empresas,\nCoordenação" as Users
+
+Feat --> D : merge
+D --> H : merge
+H --> M : merge
+D ..> CI : push
+H ..> CI : push
+M ..> CI : push
+TPhp --> TDb
+M --> GitCP : "Update from Remote"\n(pull da main)
+GitCP --> App
+App --> Prod
+App --> St
+App --> Up
+App --> Env
+App --> SMTP
+Cron --> App
+Users --> Ht : HTTPS\nestagiamais.simplifica.gru.br
+Ht --> App
+@enduml

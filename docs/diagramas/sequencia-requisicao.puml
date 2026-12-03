@@ -1,0 +1,52 @@
+@startuml sequencia-requisicao
+title Caminho de uma requisição (ex.: GET /painel/vagas/12)
+autonumber
+
+actor Navegador
+participant ".htaccess\n/ router.php" as Gate
+participant "index.php" as Index
+participant "config.php" as Config
+participant Auth
+participant Router
+participant SecurityHeaders as Sec
+participant Bootstrap as Boot
+participant "CompanyAreaController" as Ctrl
+participant "Vaga (Model)" as Model
+database MySQL
+participant "Views/" as View
+
+Navegador -> Gate : GET /painel/vagas/12
+alt pasta privada (app/, storage/, .env, docs/...)
+  Gate --> Navegador : 403 / 404
+end
+Gate -> Index : não é arquivo estático
+Index -> Config : carrega .env, constantes,\nautoload, abre sessão
+Index -> Index : remove parâmetros de URL\nque não são texto
+Index -> Auth : normalize()\n(ociosidade / limite de 24 h)
+Index -> Router : resolver("painel/vagas/12")
+Router --> Index : rota "empresa-vaga", id=12
+Index -> Sec : send() — CSP, X-Frame-Options...
+Index -> Boot : ensure()
+Boot -> MySQL : migrations pendentes?
+alt há migration nova
+  Boot -> MySQL : migrar()
+end
+Index -> Ctrl : vaga()
+Ctrl -> Auth : requireCompany()
+alt sem sessão / bloqueada / senha trocada
+  Auth --> Navegador : 302 /empresa/login
+end
+Ctrl -> Model : daEmpresaPorId(empresa_da_sessão, 12)
+Model -> MySQL : SELECT ... WHERE id = :id AND empresa_id = :e
+alt não é desta empresa
+  Ctrl --> Navegador : 404 (Auth::deny)
+end
+Model --> Ctrl : vaga
+Ctrl -> View : render("company/job-detail", dados, "app")
+View --> Navegador : 200 HTML (tudo escapado com e())
+
+note over Index
+  Qualquer exceção: HTTP 500 +
+  storage/erro.log (detalhes só fora de prod)
+end note
+@enduml

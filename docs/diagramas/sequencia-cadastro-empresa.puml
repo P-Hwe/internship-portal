@@ -1,0 +1,52 @@
+@startuml sequencia-cadastro-empresa
+title Empresa: cadastro → aprovação → convênio
+autonumber
+
+actor "Responsável\nda empresa" as Emp
+participant CompanyController as CC
+participant "CompanyForm\n+ Upload" as Form
+participant Company
+participant Notifier
+participant Auth
+actor Coordenação as Adm
+participant AdminController as AC
+database MySQL
+
+== Cadastro ==
+Emp -> CC : POST /empresa/cadastro\n(dados + termo assinado em PDF)
+CC -> CC : Csrf::verify()
+CC -> Form : validate() — CNPJ, e-mail único,\nsenha forte, PDF real
+alt erros
+  CC --> Emp : formulário com mensagens
+end
+Form -> MySQL : PDF em storage/termos/ (nome aleatório)
+CC -> Company : criar() — status "pendente"
+Company -> MySQL : INSERT empresas + empresa_usuarios (principal)\n+ historico "cadastro"
+CC -> Notifier : empresaCadastrada()
+Notifier -> Adm : e-mail "nova empresa" + aviso no painel
+CC -> Auth : startSession("empresa")
+CC --> Emp : /empresa/concluido
+
+== Análise ==
+Adm -> AC : POST /admin/acao (empresa, aprovar | reprovar + motivo)
+AC -> Company : mudarStatus() (Status::empresaPode)
+Company -> MySQL : UPDATE status + historico
+AC -> Notifier : empresaAvaliada()
+Notifier -> Emp : e-mail "aprovada" ou "reprovada + motivo"
+opt reprovada
+  Emp -> CC : corrige o perfil e reenvia → volta a "pendente"
+end
+
+== Convênio ==
+Adm -> AC : POST /admin/empresas/{id}/convenio (PDF assinado por todos)
+AC -> Company : anexarConvenio()
+Company -> MySQL : convenio_arquivo, convenio_assinado_em + historico
+AC -> Notifier : convenioAssinado()
+Notifier -> Emp : e-mail "publicação de vagas liberada"
+
+note over Company
+  Company::podePublicar() = aprovada E convênio anexado.
+  Só então o menu "Publicar vaga" aparece e a
+  Coordenação consegue aprovar vagas desta empresa.
+end note
+@enduml
