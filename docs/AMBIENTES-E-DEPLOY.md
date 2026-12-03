@@ -32,6 +32,7 @@ O sistema lê a configuração do arquivo `.env` na raiz (nunca vai para o Git).
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | MySQL. |
 | `MAIL_DRIVER` | `log` (grava em `storage/mail/`, para dev), `smtp` (produção) ou `mail`. |
 | `MAIL_FROM`, `MAIL_FROM_NAME`, `MAIL_REPLY_TO`, `SMTP_*` | Remetente e servidor SMTP. |
+| `MAIL_REDIRECT_TO` | Homologação/testes: todos os e-mails vão só para este endereço (o destinatário real aparece mascarado no assunto). **Vazio em produção.** |
 | `ADMIN_EMAIL` | Cria o administrador principal no primeiro acesso. |
 | `ADMIN_NOTIFY_EMAIL` | E-mails extras (vírgula) que recebem avisos de novas empresas/vagas. |
 | `SESSION_IDLE_ADMIN`, `SESSION_IDLE_EMPRESA` | Segundos sem uso até a sessão cair (padrão 1800 e 7200). |

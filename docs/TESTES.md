@@ -34,6 +34,18 @@ modo log (nada é enviado). O script compara contagem e maior id de todas as tab
 falha se algo mudou. Se alguém usar o site durante a verificação, `visitas`/`acessos_log` podem mudar
 por causa dessa pessoa, não do script.
 
+### Testar os avisos por e-mail (SMTP de verdade)
+
+```bash
+/usr/local/bin/ea-php83 tests/producao/emails.php --para=SUA-CAIXA-DE-TESTE@exemplo.com --confirmo
+```
+
+Dispara os 30 tipos de aviso (cadastro, aprovação, vaga, convênio, usuários, senha, admins, avisos do cron)
+pelo SMTP configurado no `.env`, mas **todos** vão só para `--para` (`MAIL_REDIRECT_TO`): ninguém da
+Coordenação nem empresa real recebe nada, e o destinatário original aparece mascarado no assunto
+(`[para f***@dominio]`). As linhas gravadas pelos avisos são desfeitas (ROLLBACK). Depois, confira na caixa:
+chegaram todos, não caíram no spam, acentos e botões certos, links apontando para o endereço de produção.
+
 ### Testar pela página (login, envio de PDF, encerramento de parceria)
 
 Para o que só dá para ver no navegador:
