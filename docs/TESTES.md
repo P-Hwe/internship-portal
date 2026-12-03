@@ -19,6 +19,21 @@ recria todas as tabelas.
 
 O GitHub Actions roda tudo a cada push/PR (`.github/workflows/tests.yml`).
 
+## Verificar a produção sem sujar o banco
+
+No Terminal do cPanel, dentro de `public_html/vagas`:
+
+```bash
+/usr/local/bin/ea-php83 tests/producao/verificar.php --confirmo
+```
+
+Cria uma empresa, usuários e uma vaga **fictícios** (e-mails `@verificacao-xxxx.invalid`) dentro de uma
+transação, testa validações, aprovações, mural, login, limite de tentativas, permissões e
+redefinição de senha com o PHP e o MySQL reais e, no fim, desfaz tudo (ROLLBACK). E-mails ficam em
+modo log (nada é enviado). O script compara contagem e maior id de todas as tabelas antes e depois e
+falha se algo mudou. Se alguém usar o site durante a verificação, `visitas`/`acessos_log` podem mudar
+por causa dessa pessoa, não do script.
+
 ## Como está organizada
 
 | Pasta | O que testa | Como |
