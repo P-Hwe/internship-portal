@@ -34,6 +34,22 @@ modo log (nada é enviado). O script compara contagem e maior id de todas as tab
 falha se algo mudou. Se alguém usar o site durante a verificação, `visitas`/`acessos_log` podem mudar
 por causa dessa pessoa, não do script.
 
+### Testar pela página (login, envio de PDF, encerramento de parceria)
+
+Para o que só dá para ver no navegador:
+
+```bash
+/usr/local/bin/ea-php83 tests/producao/teste-web.php inicio --confirmo   # fotografa banco e arquivos, cria admin fictício, e-mail em modo log
+# teste no site usando só e-mails @verificacao-web.invalid e nomes com VERIFICACAO-WEB;
+# abra a vaga/empresa fictícia deslogado pelo menos uma vez (assim as suas visitas são reconhecidas)
+/usr/local/bin/ea-php83 tests/producao/teste-web.php fim                 # mostra o que vai apagar
+/usr/local/bin/ea-php83 tests/producao/teste-web.php fim --apagar        # apaga só o teste, devolve o .env, confere CHECKSUM
+```
+
+Só são apagadas linhas criadas depois da fotografia **e** ligadas ao teste; o que for de usuários reais
+no meio do caminho é listado e mantido. Enquanto o teste dura, nenhum e-mail sai do servidor (nem os
+de usuários reais: se o `fim` avisar "e-mail de outra pessoa", reenvie). Faça um backup do banco antes.
+
 ## Como está organizada
 
 | Pasta | O que testa | Como |
