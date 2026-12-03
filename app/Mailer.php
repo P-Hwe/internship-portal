@@ -4,6 +4,10 @@ class Mailer
 {
     public static int $failures = 0;
     public static ?string $lastError = null;
+    /** Última resposta do servidor SMTP ao aceitar a mensagem (ex.: "250 OK id=1xYz-..."): é o id para rastrear a entrega. */
+    public static ?string $lastReply = null;
+    /** Respostas de aceite de cada envio SMTP desta execução, na ordem (usado pelo teste de produção). @var list<string> */
+    public static array $replies = [];
 
     /** log (só grava em storage/mail), smtp ou mail. */
     public static function mode(): string
@@ -36,6 +40,7 @@ class Mailer
         $fromName = (string) env('MAIL_FROM_NAME', 'Vagas de Estágio - IFSP Guarulhos');
         $error = null;
         $success = false;
+        self::$lastReply = null;
         try {
             if ($driver === 'smtp') {
                 $success = self::smtp($para, $assunto, $html, $from, $fromName);
@@ -185,6 +190,8 @@ class Mailer
         if (strpos($r, '250') !== 0) {
             throw new RuntimeException('SMTP: ' . trim($r));
         }
+        self::$lastReply = trim($r);
+        self::$replies[] = self::$lastReply;
         fwrite($socket, "QUIT\r\n");
         fclose($socket);
         return true;
