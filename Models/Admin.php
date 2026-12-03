@@ -57,6 +57,7 @@ class Admin
     public static function changePassword(int $id, string $newPassword): void
     {
         Database::update('admins', $id, ['senha_hash' => Auth::hash($newPassword), 'trocar_senha' => 0]);
+        Auth::keepSessionAfterPasswordChange('admin', $id);
     }
 
     public static function setRole(int $id, string $role): void
@@ -73,23 +74,4 @@ class Admin
     {
         Database::update('admins', $id, ['ativo' => 0, 'excluido_em' => Database::now()]);
     }
-
-    // ── backwards-compatible aliases ──
-    /** @deprecated Use findById() */
-    public static function porId(int $id): ?array            { return self::findById($id); }
-    /** @deprecated Use findByEmail() */
-    public static function porEmail(string $email): ?array   { return self::findByEmail($email); }
-    /** @deprecated Use all() */
-    public static function todos(): array                    { return self::all(); }
-    /** @deprecated Use isRoot() */
-    public static function ehRaiz(?array $admin): bool       { return self::isRoot($admin); }
-    /** @deprecated Use create() */
-    public static function criar(string $nome, string $email, string $senha, string $papel = 'admin', bool $trocarSenha = true): int
-    {
-        return self::create($nome, $email, $senha, $papel, $trocarSenha);
-    }
-    /** @deprecated Use changePassword() */
-    public static function trocarSenha(int $id, string $nova): void { self::changePassword($id, $nova); }
-    /** @deprecated Use setActive() */
-    public static function definirAtivo(int $id, bool $ativo): void { self::setActive($id, $ativo); }
 }

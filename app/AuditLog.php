@@ -11,17 +11,21 @@ class AuditLog
             'para'        => $to,
             'ator_tipo'   => $actorType,
             'ator_id'     => $actorId,
+            // Usuário da empresa logado que fez a ação (só quando a ação é da própria empresa dele).
+            'ator_usuario_id' => $actorType === 'empresa' && $actorId !== null && (int) ($_SESSION['empresa_id'] ?? 0) === $actorId
+                ? ((int) ($_SESSION['empresa_usuario_id'] ?? 0) ?: null) : null,
             'detalhe'     => $detail !== null ? mb_substr($detail, 0, 300) : null,
             'criado_em'   => Database::now(),
         ]);
     }
 
-    private const ACTOR_JOIN = "LEFT JOIN admins aa ON (h.ator_tipo = 'admin' AND aa.id = h.ator_id) LEFT JOIN empresas ae ON (h.ator_tipo = 'empresa' AND ae.id = h.ator_id)";
+    private const ACTOR_JOIN = "LEFT JOIN admins aa ON (h.ator_tipo = 'admin' AND aa.id = h.ator_id) LEFT JOIN empresas ae ON (h.ator_tipo = 'empresa' AND ae.id = h.ator_id) LEFT JOIN empresa_usuarios au ON au.id = h.ator_usuario_id";
+    private const ACTOR_COLS = 'aa.nome AS ator_admin, ae.nome AS ator_empresa, COALESCE(au.nome, ae.responsavel) AS ator_responsavel';
 
     public static function forEntity(string $entity, int $id, int $limit = 30): array
     {
         return Database::all(
-            'SELECT h.*, aa.nome AS ator_admin, ae.nome AS ator_empresa, ae.responsavel AS ator_responsavel
+            'SELECT h.*, ' . self::ACTOR_COLS . '
              FROM historico h ' . self::ACTOR_JOIN . '
              WHERE h.entidade = :e AND h.entidade_id = :i
              ORDER BY h.id DESC LIMIT ' . (int) $limit,
@@ -32,7 +36,7 @@ class AuditLog
     public static function recent(int $limit = 10): array
     {
         return Database::all(
-            "SELECT h.*, v.titulo AS v_titulo, e.nome AS e_nome, aa.nome AS ator_admin, ae.nome AS ator_empresa, ae.responsavel AS ator_responsavel
+            "SELECT h.*, v.titulo AS v_titulo, e.nome AS e_nome, " . self::ACTOR_COLS . "
              FROM historico h
              LEFT JOIN vagas v ON (h.entidade = 'vaga' AND v.id = h.entidade_id)
              LEFT JOIN empresas e ON (h.entidade = 'empresa' AND e.id = h.entidade_id) " . self::ACTOR_JOIN . "
@@ -45,7 +49,7 @@ class AuditLog
         $where  = $since ? 'WHERE h.criado_em >= :i' : '';
         $params = $since ? ['i' => $since . ' 00:00:00'] : [];
         return Database::all(
-            "SELECT h.*, v.titulo AS v_titulo, e.nome AS e_nome, aa.nome AS ator_admin, ae.nome AS ator_empresa, ae.responsavel AS ator_responsavel
+            "SELECT h.*, v.titulo AS v_titulo, e.nome AS e_nome, " . self::ACTOR_COLS . "
              FROM historico h
              LEFT JOIN vagas v ON (h.entidade = 'vaga' AND v.id = h.entidade_id)
              LEFT JOIN empresas e ON (h.entidade = 'empresa' AND e.id = h.entidade_id) " . self::ACTOR_JOIN . " $where
@@ -120,21 +124,4 @@ class AuditLog
     ];
 
     public static function label(array $entry): string { return self::ACTION_LABELS[$entry['acao']] ?? $entry['acao']; }
-
-    /** @deprecated Use record() */
-    public static function registrar(string $entity, int $id, string $action, ?string $from, ?string $to, string $actorType, ?int $actorId, ?string $detail = null): void { self::record($entity, $id, $action, $from, $to, $actorType, $actorId, $detail); }
-    /** @deprecated Use forEntity() */
-    public static function da(string $entity, int $id, int $limit = 30): array { return self::forEntity($entity, $id, $limit); }
-    /** @deprecated Use recent() */
-    public static function recentes(int $limit = 10): array { return self::recent($limit); }
-    /** @deprecated Use list() */
-    public static function listar(?string $since, int $limit, int $offset): array { return self::list($since, $limit, $offset); }
-    /** @deprecated Use count() */
-    public static function contar(?string $since): int { return self::count($since); }
-    /** @deprecated Use actorName() */
-    public static function quem(array $entry): string { return self::actorName($entry); }
-    /** @deprecated Use phrase() */
-    public static function frase(array $entry): array { return self::phrase($entry); }
-    /** @deprecated Use label() */
-    public static function rotulo(array $entry): string { return self::label($entry); }
 }

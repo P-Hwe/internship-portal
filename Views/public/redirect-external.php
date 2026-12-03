@@ -6,7 +6,7 @@
     <p>O IFSP não controla o conteúdo de sites externos. Confira o endereço antes de informar qualquer dado pessoal.</p>
     <div class="vg-apply-actions" style="justify-content:center">
         <a class="vg-btn vg-btn-lg" href="<?= e($destino) ?>" rel="noopener noreferrer nofollow">
-            <?= icon('external', 18) ?> Continuar para <?= e(Link::dominio($destino)) ?>
+            <?= icon('external', 18) ?> Continuar para <?= e(Link::domain($destino)) ?>
         </a>
         <a class="vg-btn vg-btn-ghost vg-btn-lg" href="<?= url('empresa', ['id' => $e['id']]) ?>">
             <?= icon('arrow-left', 16) ?> Voltar para <?= e($e['nome']) ?>

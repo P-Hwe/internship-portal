@@ -1,0 +1,50 @@
+@startuml sequencia-publicacao-vaga
+title Vaga: criação → aprovação → mural → prazo
+autonumber
+
+actor "Usuário da empresa" as Emp
+participant CompanyAreaController as CAC
+participant JobForm
+participant Vaga
+participant Notifier
+actor Coordenação as Adm
+participant AdminController as AC
+actor Estudante
+participant JobController as JC
+participant "cron/rotina.php" as Cron
+database MySQL
+
+== Criação ==
+Emp -> CAC : POST /painel/vagas/nova
+CAC -> CAC : Csrf::verify(); Company::podePublicar()?
+CAC -> JobForm : validate() — datas, links http(s), imagem
+CAC -> Vaga : criar() — "aguardando_aprovacao"
+Vaga -> MySQL : INSERT vagas (código VG-AAAA-NNNN)\n+ historico "criada" (com o usuário que criou)
+CAC -> Notifier : vagaEnviada()
+Notifier -> Adm : e-mail + aviso no painel
+
+== Moderação ==
+Adm -> AC : POST /admin/acao (vaga, aprovar | rejeitar + motivo)
+AC -> AC : empresa pode publicar? (convênio)
+AC -> Vaga : mudarStatus() (Status::vagaPode)
+Vaga -> MySQL : UPDATE status + historico
+AC -> Notifier : vagaAvaliada()
+Notifier -> Emp : e-mail "aprovada" / "rejeitada + motivo"
+opt rejeitada ou empresa edita vaga aprovada
+  Emp -> CAC : edita → volta a "aguardando_aprovacao"\n(versão + campos alterados no histórico)
+end
+
+== Mural ==
+Estudante -> JC : GET / (busca, filtros)
+JC -> Vaga : publicas() — aprovada E\ndata_publicacao <= hoje <= data_limite
+JC --> Estudante : cards, trilhos, destaques
+Estudante -> JC : GET /vaga/{id}
+JC --> Estudante : detalhes + link de candidatura\n(410 se existe mas não está visível)
+
+== Prazo (diário) ==
+Cron -> Vaga : rotina()
+Vaga -> MySQL : vagas com data_limite em até 3 dias\n(aviso_vencendo = 0)
+Vaga -> Notifier : vagaVencendo() → empresa
+Vaga -> MySQL : vagas com data_limite < hoje\n(aviso_encerrada = 0) + historico "expirada"
+Vaga -> Notifier : vagaEncerrada() → empresa
+@enduml

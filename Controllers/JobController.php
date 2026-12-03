@@ -27,9 +27,9 @@ class JobController
         }
 
         $filtered = $allJobs;
-        if ($filters['busca']) {
-            $q = strtolower(trim($filters['busca']));
-            $filtered = array_filter($filtered, fn($v) => stripos($v['titulo'] . ' ' . $v['empresa']['nome'] . ' ' . $v['resumo'], $q) !== false);
+        if (trim($filters['busca']) !== '') {
+            $q = texto_busca($filters['busca']);
+            $filtered = array_filter($filtered, fn($v) => str_contains(texto_busca($v['titulo'] . ' ' . $v['empresa']['nome'] . ' ' . $v['resumo']), $q));
         }
         if ($filters['tipo']) {
             $filtered = array_filter($filtered, fn($v) => $v['tipo'] === $filters['tipo']);
@@ -112,5 +112,3 @@ class JobController
         view('public/tv', ['vagas' => Vaga::tv(Vaga::publicas())]);
     }
 }
-
-class_alias('JobController', 'VagaController');

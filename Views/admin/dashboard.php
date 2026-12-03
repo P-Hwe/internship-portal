@@ -30,6 +30,7 @@ $companyStates = [
     ['Aguardando', (int) ($emp['pendente'] ?? 0), 'var(--chart-3)'],
     ['Reprovadas', (int) ($emp['reprovada'] ?? 0), 'var(--chart-4)'],
     ['Bloqueadas', (int) ($emp['bloqueada'] ?? 0), 'var(--chart-5)'],
+    ['Parceria encerrada', (int) ($emp['encerrada'] ?? 0), 'var(--chart-2)'],
 ];
 $companyTotal = max(1, array_sum(array_column($companyStates, 1)));
 $activityIcon = fn(string $action): array => match (true) {
@@ -126,7 +127,7 @@ $visitsSeries = array_column($resumo['linhas'], 'atual');
     <div class="ui-chart-head"><h2>Atividade recente</h2><a class="ui-link-sm" href="<?= e(url('admin-atividade')) ?>">Ver histórico</a></div>
     <?php if (!$atividade): echo Ui::vazio('Nenhuma atividade ainda', 'Decisões da Coordenação e envios das empresas aparecem aqui.'); else: ?>
     <ol class="dash-feed">
-      <?php foreach (array_slice($atividade, 0, 6) as $entry): [$who, $verb, $item] = AuditLog::frase($entry); [$feedIcon, $tone] = $activityIcon((string) $entry['acao']);
+      <?php foreach (array_slice($atividade, 0, 6) as $entry): [$who, $verb, $item] = AuditLog::phrase($entry); [$feedIcon, $tone] = $activityIcon((string) $entry['acao']);
         $link = $entry['entidade'] === 'vaga' ? url('admin-vaga', ['id' => $entry['entidade_id']]) : ($entry['entidade'] === 'empresa' ? url('admin-empresa', ['id' => $entry['entidade_id']]) : null); ?>
       <li>
         <span class="dash-feed-icon tone-<?= $tone ?>"><?= icon($feedIcon, 14) ?></span>

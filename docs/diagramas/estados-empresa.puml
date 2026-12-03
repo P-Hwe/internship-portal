@@ -1,0 +1,34 @@
+@startuml estados-empresa
+title Empresa — estados (app/Status.php: COMPANY_TRANSITIONS)
+
+[*] --> pendente : empresa se cadastra\n(envia termo assinado)
+
+pendente --> aprovada : Coordenação aprova
+pendente --> reprovada : Coordenação reprova\n(com motivo)
+reprovada --> pendente : empresa corrige\ne reenvia
+aprovada --> bloqueada : Coordenação bloqueia\n(com motivo)
+bloqueada --> aprovada : Coordenação desbloqueia
+
+pendente --> encerrada : Responsável encerra parceria
+aprovada --> encerrada : Responsável encerra parceria
+reprovada --> encerrada : Responsável encerra parceria
+encerrada --> [*]
+
+state aprovada {
+  [*] --> sem_convenio
+  sem_convenio : não publica vagas
+  sem_convenio --> com_convenio : Coordenação anexa\nconvênio assinado
+  com_convenio : pode publicar vagas\n(Company::podePublicar)
+}
+
+state bloqueada : ninguém da empresa entra;\nvagas somem do mural
+state encerrada : dados pessoais apagados (LGPD);\nvagas encerradas; usuários removidos;\nfica só o nome + histórico
+
+note right of encerrada
+  Encerrar parceria não passa por
+  COMPANY_TRANSITIONS: é feito por
+  Company::encerrarParceria().
+  Bloqueada não consegue entrar,
+  então não encerra.
+end note
+@enduml

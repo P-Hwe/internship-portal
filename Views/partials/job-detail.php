@@ -8,10 +8,10 @@
   </dl></div>
   <div class="ui-card"><h2>Candidatura e links</h2><dl class="ui-kv">
     <dt>Processo seletivo</dt><dd><?= e(Link::PLATAFORMAS[$v['link_plataforma']] ?? 'Por e-mail') ?></dd>
-    <dt>Link de candidatura</dt><dd><?= $v['link_candidatura'] ? '<a href="' . e($v['link_candidatura']) . '" target="_blank" rel="noopener noreferrer nofollow">' . e(Link::dominio($v['link_candidatura'])) . '</a>' : '-' ?></dd>
+    <dt>Link de candidatura</dt><dd><?= $v['link_candidatura'] ? '<a href="' . e($v['link_candidatura']) . '" target="_blank" rel="noopener noreferrer nofollow">' . e(Link::domain($v['link_candidatura'])) . '</a>' : '-' ?></dd>
     <dt>E-mail</dt><dd><?= e($v['contato'] ?: '-') ?></dd>
-    <dt>Site</dt><dd><?= $v['link_site'] ? '<a href="' . e($v['link_site']) . '" target="_blank" rel="noopener noreferrer nofollow">' . e(Link::dominio($v['link_site'])) . '</a>' : '-' ?></dd>
-    <dt>LinkedIn</dt><dd><?= $v['link_linkedin'] ? '<a href="' . e($v['link_linkedin']) . '" target="_blank" rel="noopener noreferrer nofollow">' . e(Link::dominio($v['link_linkedin'])) . '</a>' : '-' ?></dd>
+    <dt>Site</dt><dd><?= $v['link_site'] ? '<a href="' . e($v['link_site']) . '" target="_blank" rel="noopener noreferrer nofollow">' . e(Link::domain($v['link_site'])) . '</a>' : '-' ?></dd>
+    <dt>LinkedIn</dt><dd><?= $v['link_linkedin'] ? '<a href="' . e($v['link_linkedin']) . '" target="_blank" rel="noopener noreferrer nofollow">' . e(Link::domain($v['link_linkedin'])) . '</a>' : '-' ?></dd>
   </dl></div>
 </div>
 <div class="ui-card" style="margin-top:16px"><h2>Descrição</h2><p style="margin:0"><?= nl2br(e($v['descricao'])) ?></p></div>

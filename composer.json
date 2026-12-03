@@ -3,7 +3,18 @@
         "phpstan/phpstan": "^2.0",
         "phpcsstandards/phpcsutils": "*",
         "squizlabs/php_codesniffer": "^4.0",
-        "friendsofphp/php-cs-fixer": "^3.95"
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "phpunit/phpunit": "^13.4"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "test:docker": "docker compose -f tests/docker-compose.yml run --rm php vendor/bin/phpunit",
+        "analyse": "phpstan analyse --memory-limit=1G"
     },
     "config": {
         "allow-plugins": {

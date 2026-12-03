@@ -40,11 +40,4 @@ class Link
     {
         return strtolower((string) parse_url($url, PHP_URL_HOST));
     }
-
-    /** @deprecated Use normalize() */
-    public static function normalizar(?string $u): ?string  { return self::normalize($u); }
-    /** @deprecated Use isValid() */
-    public static function valido(?string $u, ?string $plataforma = null): bool { return self::isValid($u, $plataforma); }
-    /** @deprecated Use domain() */
-    public static function dominio(string $u): string       { return self::domain($u); }
 }

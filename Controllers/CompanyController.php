@@ -7,9 +7,9 @@ class CompanyController
         if (Auth::empresa()) redirect('painel');
         $errors = []; $formData = [];
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            Csrf::exigir();
+            Csrf::verify();
             $formData = limpar_post($_POST);
-            [$data, $errors] = CompanyForm::validar($formData, $_FILES, 'cadastro');
+            [$data, $errors] = CompanyForm::validate($formData, $_FILES, 'cadastro');
             if (!$errors) {
                 $id = Company::criar($data);
                 Notifier::empresaCadastrada(Company::porId($id));
@@ -29,5 +29,3 @@ class CompanyController
         render('company/register-success', ['titulo' => 'Cadastro enviado', 'ambiente' => 'empresa', 'emp' => $emp], 'auth');
     }
 }
-
-class_alias('CompanyController', 'EmpresaController');
