@@ -6,7 +6,7 @@ Suíte PHPUnit em `tests/`, com banco MySQL **descartável** (nunca o seu banco 
 
 ```bash
 composer install
-composer test:docker                     # tudo, em Docker (PHP 8.4 + MySQL 8 em memória)
+composer test:docker                     # tudo, em Docker (PHP 8.3, igual à produção, + MySQL 8 em memória)
 docker compose -f tests/docker-compose.yml run --rm php vendor/bin/phpunit --filter AuthTest   # um arquivo
 docker compose -f tests/docker-compose.yml run --rm php vendor/bin/phpunit --testsuite Unit     # só uma suíte
 composer analyse                         # PHPStan

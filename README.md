@@ -3,8 +3,9 @@
 Portal onde empresas parceiras divulgam vagas de estágio, trainee e jovem aprendiz para os
 estudantes do IFSP Campus Guarulhos, e a Coordenação aprova empresas e vagas.
 
-- Produção: <https://estagiamais.simplifica.gru.br/>
-- Feito em **PHP 8.4 puro** (sem framework) + **MySQL 8**. Roda em hospedagem cPanel comum.
+- Produção: <https://vagas.extensaoifsp.gru.br/> (cPanel, pasta `public_html/vagas`)
+- Site institucional do projeto (outro repositório): <https://estagiamais.simplifica.gru.br/>
+- Feito em **PHP 8.3 puro** (compatível com 8.4) (sem framework) + **MySQL 8**. Roda em hospedagem cPanel comum.
 
 ## Começar em 5 minutos
 
