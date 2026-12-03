@@ -40,5 +40,6 @@ composer analyse        # PHPStan (análise estática)
 | [docs/MANUTENCAO.md](docs/MANUTENCAO.md) | Receitas: nova tela, nova coluna, novo e-mail; convenções; problemas comuns |
 | [docs/AUDITORIA-2026-12.md](docs/AUDITORIA-2026-12.md) | Auditoria de dezembro/2026: o que foi achado e corrigido |
 | [docs/diagramas/](docs/diagramas/) | Diagramas PlantUML (componentes, banco, estados, fluxos, implantação) |
+| [docs/api/](docs/api/) | Swagger (OpenAPI 3.1) de todas as rotas: parâmetros, formulários, permissões e respostas |
 
 A pasta `docs/` não é acessível pelo site (bloqueada no `.htaccess` e no `router.php`).
